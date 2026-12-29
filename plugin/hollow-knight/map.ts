@@ -279,9 +279,7 @@ export function buildAreaMap(
                         levels: [WORLD, name],
                         priority: 0,
                         rooms: [],
-                        ...(opensInOutline(area.id, room?.scene)
-                            ? { opensAs: 'outline' as const }
-                            : {}),
+                        ...(opensInOutline(area.id) ? { opensAs: 'outline' as const } : {}),
                         svg: `maps/${area.id}.svg`,
                         affine: affineOf(fit),
                         headingOffsetDeg: 0,

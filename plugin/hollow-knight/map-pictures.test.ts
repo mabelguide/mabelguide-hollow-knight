@@ -160,11 +160,11 @@ describe('where the outlines come first (HK-49)', () => {
         }
     });
 
-    it('HK-49: elsewhere in the few rooms drawn far from how they are, and in no other', () => {
-        const built = build({ rooms: 40 }, 'crystal-peak');
-        const first = [...built.places.keys()].filter(k => opensAs(built, k) !== undefined);
-        expect(first).toEqual([roomKey('Mines_28')]);
-        expect(opensAs(build({}, 'crossroads'), 'crossroads')).toBeUndefined();
+    it('HK-49: in no room of any other area, so the look never changes at a door', () => {
+        for (const { id } of AREAS.filter(a => !['dirtmouth', AREA].includes(a.id))) {
+            const built = build({ rooms: 60 }, id);
+            expect([...built.places.keys()].filter(k => opensAs(built, k))).toEqual([]);
+        }
     });
 
     it('HK-49: the Whole map opens on the drawings', () => {

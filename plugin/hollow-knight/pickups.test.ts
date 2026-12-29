@@ -108,6 +108,9 @@ describe('things to pick up (HK-50)', () => {
             expect(pin.world[0]).toBeCloseTo(PICKUP_AT[0] + nth, 3);
             expect(pin.world[2]).toBeCloseTo(PICKUP_AT[1], 3);
             expect(new Set(pins.map(p => p.id)).size).toBe(pins.length);
+            /* each digit is loaded again for every room of the area */
+            for (const at of pins.filter(p => p.kind !== 'calibration').flatMap(p => p.world))
+                expect(at).toBe(Number(at.toFixed(3)));
         }
     });
 

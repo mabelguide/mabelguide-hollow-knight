@@ -147,17 +147,18 @@ the arrow stands believably in what is drawn, and nothing hidden shows early.
   game's own map waits for it; until then its room shows nothing where that part is painted.
 - **HK-48** A drawing with nothing on it stops the build, by its name, but for a room the game draws only in parts:
   that shows with its parts.
-- **HK-49** The outlines come first where the drawing is too far from the ground for the arrow to be believed: in an
-  area where under three quarters of the floor is on the drawing or within four of its pixels, and elsewhere in a
-  room where under half is. Those are Dirtmouth, Howling Cliffs and ten rooms. Render is there to pick.
+- **HK-49** The outlines come first in an area whose drawings are too far from the ground for the arrow to be
+  believed: where under three quarters of its floor is on them or within four of their pixels. Those are Dirtmouth and
+  Howling Cliffs. It goes by area, never by room, so that the Map doesn't change its look at a door. Render is
+  there to pick.
 
 ## Things to pick up
 
 Done when: a thing ticks itself by the save's own word, and none is drawn that the save doesn't say is there.
 
 - **HK-50** Charms, charm notches, mask shards, vessel fragments, ore, eggs, relics, keys, chests and the
-  abilities that lie about are each pinned once, where the room's own file has it. Geo rocks aren't. One that isn't in its
-  room's file stops the build.
+  abilities that lie about are each pinned once, where the room's own file has it, to a thousandth of a
+  tile. Geo rocks aren't. One that isn't in its room's file stops the build.
 - **HK-51** One that is there is a "?", and is named and ticked once it is taken: a charm or an ability at once, the rest
   when the game writes them down, as the player leaves the room or rests.
 - **HK-52** Where the save has no word of one in a room been in, or can't be read, it isn't drawn, at any

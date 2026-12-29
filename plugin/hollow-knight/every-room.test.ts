@@ -24,7 +24,7 @@ import { roomKey } from './hash.js';
 import { planArea } from './map.js';
 import { Drawings, inkAt } from './map-pictures.js';
 import { openGroundOf } from './open-ground.js';
-import { AREA_SHARE, opensInOutline, ROOM_SHARE } from './outline-first.js';
+import { AREA_SHARE, opensInOutline } from './outline-first.js';
 import { PICKUPS } from './pickups.js';
 import type { RoomPlan } from './room-drawing.js';
 import { readRoomFile, type RoomFile } from './room-file.js';
@@ -278,18 +278,13 @@ describe('HK-49, HK-54: what was settled on the real files still holds', () => {
             const drawings = new Drawings(game, new Textures(game));
             const wrong: string[] = [];
             for (const area of AREAS) {
-                const rows = planArea(game, map, area).map(plan => ({
-                    scene: plan.room.scene,
-                    ...floorOnDrawing(drawings, plan, readRoomFile(game, plan.room.scene)),
-                }));
+                const rows = planArea(game, map, area).map(plan =>
+                    floorOnDrawing(drawings, plan, readRoomFile(game, plan.room.scene)),
+                );
                 const sum = (key: 'floors' | 'on') => rows.reduce((n, r) => n + r[key], 0);
                 const share = sum('on') / sum('floors');
                 if (share < AREA_SHARE !== opensInOutline(area.id))
                     wrong.push(`${area.id} ${share.toFixed(3)}`);
-                if (share < AREA_SHARE) continue;
-                for (const { scene, on, floors } of rows)
-                    if (on / floors < ROOM_SHARE !== opensInOutline(area.id, scene))
-                        wrong.push(`${scene} ${(on / floors).toFixed(3)}`);
             }
             expect(wrong).toEqual([]);
         },

@@ -26,10 +26,15 @@ export interface PaperPin {
 /** As the app takes a place: east, height (unused) and up the screen. */
 export const toWorld = ([x, y]: Point): MapLandmark['world'] => [x, 0, y];
 
-export const pinIn = ({ at, pin }: PaperPin, fit: Fit): MapLandmark => ({
-    ...pin,
-    world: toWorld(takeBack(fit, at)),
-});
+/* a thousandth of a tile: every room's map lists its area's pins again, each in the room's own
+ * world, and the digits past what anyone sees were a third of what a phone loads */
+const PIN_STEPS = 1000;
+const nearest = (n: number): number => Math.round(n * PIN_STEPS) / PIN_STEPS;
+
+export const pinIn = ({ at, pin }: PaperPin, fit: Fit): MapLandmark => {
+    const [x, y] = takeBack(fit, at);
+    return { ...pin, world: toWorld([nearest(x), nearest(y)]) };
+};
 
 const areaOf = (id: AreaId): Area =>
     need(

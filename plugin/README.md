@@ -39,8 +39,8 @@ names come from the game's own assemblies.
   your own room, marked "you are here". Tap a name to open that area.
 - **Render** is the game's own drawing of each room, in its area's colour, and comes first. A room the game draws in
   parts shows each part as you find it. What you haven't been in is grey.
-- **Outline** comes first in Dirtmouth and Howling Cliffs, and in ten rooms elsewhere: the game draws them far from
-  how they are, and the arrow would stand beside them. The Map's own button switches, and what you pick there holds there.
+- **Outline** comes first in Dirtmouth and Howling Cliffs: the game draws them far from how they are, and the arrow would
+  stand beside them. The Map's own button switches, and what you pick there holds there.
 - **In Outline, rooms** are drawn from the ground the game collides with, each where the game's own map has it. The
   game's map is drawn by hand, so a room can be squeezed or stretched on it, and ours with it.
 - **Open country** (Dirtmouth, Howling Cliffs) is drawn as far as you can get and a little past it, not to
@@ -104,7 +104,8 @@ No reference yet.
   you can pass by.
 - **Not shown:** a thing in a room you have been in that your save has no word of. It may be taken or not.
 - **Can be wrong:** in Render the arrow can stand a little beside its room: the game's map is drawn by hand. Of all the
-  floor in the game, 91 parts in 100 are on the drawing or within four of its pixels.
+  floor in the game, 91 parts in 100 are on the drawing or within four of its pixels. In
+  ten rooms less than half of it is, and there the arrow can stand well off the drawing: Outline has it right.
 - **Can be wrong:** a relic, shard, egg, key or chest ticks when the game writes it down, as you leave the room or rest.
   Charms and abilities tick at once.
 - **Can be wrong:** where rooms lie on top of each other on the game's own map (most of all in Howling
@@ -165,7 +166,7 @@ No reference yet.
   room, not before. A Wanderer's Journal picked up was one more under Carried. A death and the geo lost showed too.
 - The game's drawings (2026-12-29), built from the real files: every room of the game's own map has one, but for three
   that the game itself draws only in parts. Where the player can stand was put on each drawing, room by room, to
-  settle which open in Outline (`every-room.test.ts`).
+  settle which areas open in Outline (`every-room.test.ts`).
 - Things to pick up (2026-12-29), at the same saves from real runs, 301 of them: the charms ticked were the charms held,
   every time, and so were the Wanderer's Journals, King's Idols and Rancid Eggs counted. Nothing was ticked beyond what a
   save counts. What the late saves have more of (mask shards, vessel fragments, pale ore, seals, arcane eggs) comes
