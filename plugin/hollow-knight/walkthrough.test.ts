@@ -292,6 +292,9 @@ describe('an order of the player’s own (HK-37)', () => {
         expect(all(seals, ['Tutorial_01'])).toBe('temple');
         expect(all(['openedBlackEggDoor'], ['Tutorial_01'])).toBe('end');
         expect(all(['killedHollowKnight'], ['Tutorial_01'])).toBeUndefined();
+        /* the ending in the dream, which is without the other's field */
+        const dreamt: StoryFact[] = ['openedBlackEggDoor', 'killedFinalBoss'];
+        expect(all(dreamt, ['Tutorial_01'])).toBeUndefined();
         /* the crest goes when the gate opens, and a better spell takes the first one's place */
         expect(all(['openedCityGate'], ['Crossroads_01'])).toBe('mound');
     });

@@ -307,7 +307,8 @@ const CHAPTERS: readonly Chapter[] = [
                 id: 'end',
                 title: 'Go inside the Black Egg',
                 text: 'There is a bench in the temple, and you will want it. One road leads on from the door, and the last fight of this story is at its end.',
-                over: ['killedHollowKnight'],
+                /* whichever ending comes first: the one in the dream sets the second alone */
+                over: ['killedHollowKnight', 'killedFinalBoss'],
                 area: 'crossroads',
                 scene: 'Crossroads_02',
                 spot: 'door1',

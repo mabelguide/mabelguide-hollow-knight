@@ -45,6 +45,7 @@ export const STORY_YESES = [
     'hegemolDefeated',
     'openedBlackEggDoor',
     'killedHollowKnight',
+    'killedFinalBoss',
     ...PEOPLE_MET,
     ...STATIONS.map(s => s.field),
 ] as const;
