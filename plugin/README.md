@@ -122,12 +122,25 @@ No reference yet.
 - Items (2026-12-29), on that copy: everything the game's own inventory and charms pages showed was on the
   page, by the same number, and nothing else.
 - Missions (2026-12-29): what ticks each step was read in the game's own scenes, where the field is set, and
-  each step's place is in its room's file. The way through was played on made-up saves only: in order,
+  each step's place is in its room's file. The way through was played on made-up saves: in order,
   out of order, and a hundred that wander.
 - Missions on the real game (2026-12-29), the same way, on copies of a save: in Dirtmouth the well was Next
   and ringed. Down it, the step ticked as the room changed, Next became the crest, and its ring moved to
   the Crossroads. Side Quests came once the stag station there was seen, and kept it open to do while the
   game's own gate was shut.
-- **Not yet seen on the real game:** any other step of Missions ticking, a stag station opened, walking out of King's Pass
-  itself, a grub freed, a hidden place's wall broken, a thing picked up as it happens, and the last upgrades (Shade Cloak, Pure Nail, Void Heart). Those
-  ran on the made-up game only.
+- Saves from real runs (2026-12-29), with no game running: Missions, Items and the Map were worked out at
+  every one of them, in order. Next never went back and never named a step already done or out of reach. Items
+  held what the save held, no more and no less. The Map drew the rooms visited, and no hidden place before
+  its wall was broken. They found two faults, both fixed: a finished step's words could name an area not yet
+  come to, and Dirtmouth's stag station was ticked from the start.
+- Some of those saves on the real game (2026-12-29), copies again, from the first hour to late on: the game
+  loaded each one, and geo, spells, abilities, things carried, charms and notches were as its own pages showed.
+  The rooms visited stood
+  where the game's own map has them, its maps filled in by hand.
+- Seen happening on the real game (2026-12-29), each started beside the thing by a save filled in by hand:
+  walking out of King's Pass ticked its step and made the well Next. Paying a stag station's toll ticked it
+  and took the geo. A grub freed was counted. A broken wall's hidden place came on the Map on leaving the
+  room, not before. A Wanderer's Journal picked up was one more under Carried. A death and the geo lost showed too.
+- **Not yet seen on the real game:** the other steps of Missions ticking as they are done, a whole game played
+  from start to end beside the app, a nail upgraded, and many things in Items: the Shade Cloak, Monarch Wings,
+  Isma's Tear, the nail arts, King's Brand, Void Heart and broken charms among them. Those ran on the made-up game only.
