@@ -8,6 +8,7 @@ import {
 } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { need } from '../unity/need.js';
+import { markId, namedId } from './marks.js';
 import { missionsShown } from './missions.fixtures.js';
 import { pack } from './pack.js';
 import { findRoom, ROOMS } from './rooms.js';
@@ -91,6 +92,15 @@ describe('grubs and the nail (HK-41)', () => {
         expect(findRoom('Ruins_House_01')).toBeUndefined();
         expect(isThere(grubs, one)).toBe(true);
         expect(missionsShown(one, 'found')).toContain('- Free the grubs');
+    });
+
+    it('HK-44: the smith’s pin is the one of the two that the Map shows', () => {
+        const pinIn = (now: GameState) =>
+            findRowPin(nail.pins, now, createEvaluationContext(pack.catalogue, now))?.pinId;
+        const smith = markId('pin_shop_nailsmith', 'Ruins1_04');
+        const visited = ['Ruins1_04'];
+        expect(pinIn(save({ visited }))).toBe(smith);
+        expect(pinIn(save({ visited, held: { metNailsmith: true } }))).toBe(namedId(smith));
     });
 
     it('HK-41: his home is on the Map only once it is seen', () => {

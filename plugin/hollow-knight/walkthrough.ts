@@ -273,7 +273,7 @@ const CHAPTERS: readonly Chapter[] = [
             {
                 id: 'archives',
                 title: 'Swim to the Teacher’s Archives',
-                text: 'The Teacher sleeps in a house that stands in Fog Canyon’s acid, and now you can swim there. Start from Leg Eater’s cave, up among the mushrooms: the pool behind it leads the right way. She is at the bottom of the house, below a fight. Use the dream nail on her.',
+                text: 'The Teacher sleeps in a house that stands in Fog Canyon’s acid, and now you can swim there. Start from the cave where fragile charms are sold, up among the mushrooms: the pool behind it leads the right way. She is at the bottom of the house, below a fight. Use the dream nail on her.',
                 over: ['monomonDefeated'],
                 area: 'fog-canyon',
                 scene: 'Fungus3_47',

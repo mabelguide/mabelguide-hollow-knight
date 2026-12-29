@@ -33,6 +33,7 @@ import { DOOR_WIDTH, WHOLE_MAP_ID } from './map.js';
 import { pack } from './pack.js';
 import { spotBeside } from './pins.js';
 import { findRoom, ROOMS } from './rooms.js';
+import { STORY_KNOWN, STORY_SET, storyBits, type StoryFact } from './story.js';
 import { STEP_PLACES } from './walkthrough.js';
 import {
     BENCH_AT,
@@ -272,7 +273,7 @@ const pinsIn = ({ places }: typeof area, key: string): MapLandmark[] =>
 describe('pins (HK-04)', () => {
     it('HK-04: what the game’s own map marks is pinned there, once its room is visited', () => {
         const pins = pinsIn(area, leftKey).filter(p => p.revealWhen && p.category !== 'exits');
-        expect(pins.map(p => p.label)).toEqual(['Bench', 'Stag station', 'Sly']);
+        expect(pins.map(p => p.label)).toEqual(['Bench', 'Stag station', 'Shop', 'Sly']);
         for (const pin of pins) {
             expect(holds(pin.revealWhen, been(right))).toBe('unmet');
             expect(holds(pin.revealWhen, been(left))).toBe('met');
@@ -334,6 +335,68 @@ describe('pins (HK-04)', () => {
         /* the second room has two doors side by side to it: one way */
         expect(to(area, leftKey)).toEqual([second.id]);
         expect(to(next, roomKey(roomOf(1, 0)))).toContain(first.id);
+    });
+});
+
+describe('people the player hasn’t met (HK-44)', () => {
+    const PEOPLE = [
+        ['pin_shop_sly', 'Sly', 'slyRescued'],
+        ['pin_shop_mapper', 'Iselda, map maker', 'metIselda'],
+        ['pin_shop_jiji', 'Confessor Jiji', 'jijiMet'],
+        ['pin_charm_slug', 'Salubra, charm seller', 'metCharmSlug'],
+        ['pin_shop_leg_eater', 'Leg Eater', 'metLegEater'],
+        ['pin_shop_nailsmith', 'Nailsmith', 'metNailsmith'],
+        ['pin_shop_relic_dealer', 'Lemm, relic seeker', 'metRelicDealerShop'],
+        ['pin_shop_banker', 'Millibelle, banker', 'metBanker'],
+        ['pin_shop_hunter', 'Hunter', 'metHunter'],
+        ['pin_shop_dream_moth', 'Seer', 'metMoth'],
+        ['pin_god_seeker', 'Godseeker', 'godseekerUnlocked'],
+    ] as const;
+    const peopleOf = (mark: string) =>
+        pinsIn(build(first.id, fakeWorld([mark]).inputs()), leftKey).filter(
+            p => p.category === 'people',
+        );
+    const told = (...facts: readonly StoryFact[]): GameState => {
+        const now = been(left);
+        return {
+            ...now,
+            flags: { ...now.flags, [STORY_KNOWN]: true },
+            flagSets: { ...now.flagSets, [STORY_SET]: storyBits(facts, [left]) },
+        };
+    };
+    const there = (pins: readonly MapLandmark[], now: GameState) =>
+        pins
+            .filter(p => !p.hiddenWhen || evaluate(p.hiddenWhen, now) !== 'met')
+            .filter(p => holds(p.revealWhen, now) === 'met')
+            .map(p => p.label);
+
+    it.each(PEOPLE)('HK-44: %s is named once met, by a plain word till then', (mark, name, met) => {
+        const pins = peopleOf(mark);
+        const [plain, ...more] = there(pins, told());
+        expect(more).toEqual([]);
+        expect(plain).toBeDefined();
+        expect(PEOPLE.map(p => p[1])).not.toContain(plain);
+        expect(there(pins, told(met))).toEqual([name]);
+        /* any other met names nobody here, and nor does a save whose story can't be read */
+        const others = PEOPLE.flatMap(p => (p[2] === met ? [] : [p[2]]));
+        expect(there(pins, told(...others))).toEqual([plain]);
+        const unread = { ...been(left), flags: { [VISITED_KNOWN]: true, [STORY_KNOWN]: false } };
+        expect(there(pins, unread)).toEqual([plain]);
+        /* one place, two names, and no two pins of one id */
+        expect(new Set(pins.map(p => p.world.join())).size).toBe(1);
+        expect(new Set(pins.map(p => p.id)).size).toBe(pins.length);
+    });
+
+    it('HK-44: the grubs’ father, whom no field says was met, goes by his home', () => {
+        expect(peopleOf('pin_grub_king').map(p => p.label)).toEqual(['The grubs’ home']);
+    });
+
+    it('HK-44: Missions names none of them', () => {
+        const words = JSON.stringify([pack.catalogue.walkthrough, pack.catalogue.missions]);
+        const names = PEOPLE.map(([, name]) => name.split(',')[0] ?? name);
+        /* the seer and the hunter are words too, and neither is in it */
+        for (const name of [...names, 'Jiji', 'Grubfather'])
+            expect(words).not.toMatch(new RegExp(`\\b${name}\\b`));
     });
 });
 

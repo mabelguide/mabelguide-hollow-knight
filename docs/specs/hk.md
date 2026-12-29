@@ -46,6 +46,9 @@ Done when: on a new save the Map shows the first room and nothing else of the wo
 - **HK-13** An area's name shows, on the Whole map and at a way into it, once a room of it was visited.
   King's Pass, where a save begins, goes by its own name, which the game prints there, and Dirtmouth's
   waits until Dirtmouth.
+- **HK-44** A person is named on the Map once the save says the player has met them, by the field the game's own
+  map asks (Sly by his rescue); until then, or while that can't be read, their pin is a plain word. The grubs'
+  father has no such field and goes by his home. Missions names none of them.
 
 ## Live
 

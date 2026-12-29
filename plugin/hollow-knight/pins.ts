@@ -6,11 +6,12 @@ import { isGrubHome, isReached, isVisited } from './bits.js';
 import type { Box, GameMap, MapMark, MapRoom } from './game-map.js';
 import { put, takeBack, type Fit } from './frame.js';
 import { roomKey, hashOf } from './hash.js';
-import { MARK_OF, markId, markKind } from './marks.js';
+import { MARK_OF, markId, markKind, namedId } from './marks.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { fitOf, isPocketOpen, pocketKey, type RoomPlan } from './room-drawing.js';
 import { GRUB_JAR } from './room-file.js';
 import { findRoom } from './rooms.js';
+import { isNotKnownSo } from './story.js';
 import { STEP_PLACES, type StepMark } from './walkthrough.js';
 
 /* The pins of an area: what the game's own map marks there, and the ways to other areas. */
@@ -124,21 +125,33 @@ export function pinsOf(
 ): PaperPin[] {
     const things = thingsMarked(plans, marks, paper);
     const met = new Map<string, number>();
-    const marked = marks.map((onMap): PaperPin => {
-        const mark = markKind(onMap.kind);
+    const marked = marks.flatMap((onMap): PaperPin[] => {
+        const { named, ...mark } = markKind(onMap.kind);
         const { room, seen, at } = things.get(onMap) ?? spotBeside(plans, onMap, paper);
         const same = `${onMap.kind}|${room.scene}`;
         const before = met.get(same) ?? 0;
         met.set(same, before + 1);
-        return {
-            at,
-            pin: {
-                id: markId(onMap.kind, room.scene, before),
-                ...mark,
-                kind: mark.category === PIN_CATEGORIES.people ? 'npc' : 'poi',
-                ...seen,
-            },
+        const pin: PaperPin['pin'] = {
+            id: markId(onMap.kind, room.scene, before),
+            ...mark,
+            kind: mark.category === PIN_CATEGORIES.people ? 'npc' : 'poi',
+            ...seen,
         };
+        if (!named) return [{ at, pin }];
+        /* a pin has one label: two take turns */
+        const isStranger = isNotKnownSo(named.once);
+        return [
+            { at, pin: { ...pin, hiddenWhen: { not: isStranger } } },
+            {
+                at,
+                pin: {
+                    ...pin,
+                    id: namedId(pin.id),
+                    label: named.label,
+                    hiddenWhen: isStranger,
+                },
+            },
+        ];
     });
     const caught = grubs.map(({ room, at: mark }, n): PaperPin => {
         const { at, cell } = grubAt(plans, room.scene, paper) ?? {

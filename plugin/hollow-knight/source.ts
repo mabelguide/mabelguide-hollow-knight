@@ -19,7 +19,7 @@ import { roomKey } from './hash.js';
 import { ITEMS_KNOWN, WORN_SET, wornBits } from './items.js';
 import { toWorld } from './pins.js';
 import { findRoom, type RoomRow } from './rooms.js';
-import { STORY_SET, storyBits } from './story.js';
+import { STORY_KNOWN, STORY_SET, storyBits } from './story.js';
 import {
     CUTSCENE,
     PAUSED,
@@ -50,7 +50,7 @@ const NOTHING_READ = {
     locationId: NOWHERE,
     position: null,
     objectives: {},
-    flags: { [VISITED_KNOWN]: false, [ITEMS_KNOWN]: false },
+    flags: { [VISITED_KNOWN]: false, [ITEMS_KNOWN]: false, [STORY_KNOWN]: false },
 } satisfies Omit<GameState, 'provenance'>;
 
 /** The room the map shows, and where in it the player stands or left it from. */
@@ -130,6 +130,7 @@ function reader(memory: GameMemory): () => Omit<GameState, 'provenance'> {
             flags: {
                 [VISITED_KNOWN]: Boolean(been),
                 [ITEMS_KNOWN]: Boolean(held),
+                [STORY_KNOWN]: Boolean(story && been),
             },
             flagSets: {
                 ...(here ? { [HERE_SET]: areaBits([here.room.scene]) } : {}),

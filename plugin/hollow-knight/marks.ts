@@ -1,10 +1,21 @@
 import { guard, type MapLandmark } from '@gameslate/sdk';
 import { hashOf } from './hash.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
+import type { StoryFact } from './story.js';
 
 /* What each mark on the game's own map stands for, by the name of its picture. */
 
-export type MarkKind = Required<Pick<MapLandmark, 'label' | 'category'>>;
+export interface MarkKind extends Required<Pick<MapLandmark, 'label' | 'category'>> {
+    /** a person's name, and what in the save says they were met: the label is what a stranger sees */
+    readonly named?: { readonly label: string; readonly once: StoryFact };
+}
+const person = (label: string, name: string, once: StoryFact): MarkKind => ({
+    label,
+    category: PIN_CATEGORIES.people,
+    named: { label: name, once },
+});
+const SHOP = 'Shop';
+const SOMEONE = 'Someone to meet';
 
 const MARKS: Readonly<Record<string, MarkKind>> = {
     pin_bench: { label: 'Bench', category: PIN_CATEGORIES.benches },
@@ -16,18 +27,20 @@ const MARKS: Readonly<Record<string, MarkKind>> = {
     pin_black_egg: { label: 'Temple of the Black Egg', category: PIN_CATEGORIES.places },
     pin_dream_tree: { label: 'Whispering Root', category: PIN_CATEGORIES.dream },
     pin_backer_ghost: { label: 'Warrior’s grave', category: PIN_CATEGORIES.dream },
-    pin_shop_dream_moth: { label: 'Seer', category: PIN_CATEGORIES.people },
-    pin_shop_sly: { label: 'Sly', category: PIN_CATEGORIES.people },
-    pin_shop_mapper: { label: 'Iselda, map maker', category: PIN_CATEGORIES.people },
-    pin_shop_jiji: { label: 'Confessor Jiji', category: PIN_CATEGORIES.people },
-    pin_charm_slug: { label: 'Salubra, charm seller', category: PIN_CATEGORIES.people },
-    pin_grub_king: { label: 'Grubfather', category: PIN_CATEGORIES.people },
-    pin_shop_hunter: { label: 'Hunter', category: PIN_CATEGORIES.people },
-    pin_shop_banker: { label: 'Millibelle, banker', category: PIN_CATEGORIES.people },
-    pin_shop_leg_eater: { label: 'Leg Eater', category: PIN_CATEGORIES.people },
-    pin_shop_nailsmith: { label: 'Nailsmith', category: PIN_CATEGORIES.people },
-    pin_shop_relic_dealer: { label: 'Lemm, relic seeker', category: PIN_CATEGORIES.people },
-    pin_god_seeker: { label: 'Godseeker', category: PIN_CATEGORIES.people },
+    pin_shop_dream_moth: person(SOMEONE, 'Seer', 'metMoth'),
+    pin_shop_sly: person(SHOP, 'Sly', 'slyRescued'),
+    pin_shop_mapper: person(SHOP, 'Iselda, map maker', 'metIselda'),
+    /* in Steel Soul someone else is in there, and Jiji is never met */
+    pin_shop_jiji: person('Cave', 'Confessor Jiji', 'jijiMet'),
+    pin_charm_slug: person(SHOP, 'Salubra, charm seller', 'metCharmSlug'),
+    /* no field says he was met */
+    pin_grub_king: { label: 'The grubs’ home', category: PIN_CATEGORIES.people },
+    pin_shop_hunter: person(SOMEONE, 'Hunter', 'metHunter'),
+    pin_shop_banker: person('Bank', 'Millibelle, banker', 'metBanker'),
+    pin_shop_leg_eater: person(SHOP, 'Leg Eater', 'metLegEater'),
+    pin_shop_nailsmith: person('Smith', 'Nailsmith', 'metNailsmith'),
+    pin_shop_relic_dealer: person(SHOP, 'Lemm, relic seeker', 'metRelicDealerShop'),
+    pin_god_seeker: person(SOMEONE, 'Godseeker', 'godseekerUnlocked'),
 };
 
 /** What a mark is of, by its script in the room's file or the name of the door it stands at. The game
@@ -46,6 +59,9 @@ export const MARK_OF: Readonly<Record<string, string>> = {
  * in the room is told apart by how many came before it. */
 export const markId = (picture: string, scene: string, before = 0): string =>
     `${markKind(picture).category}-${hashOf(`${picture}|${scene}|${before}`).toString(36)}`;
+
+/** The pin with the person's name, in the place of the one with the plain word. */
+export const namedId = (id: string): string => `${id}-named`;
 
 export function markKind(picture: string): MarkKind {
     const kind = MARKS[picture];

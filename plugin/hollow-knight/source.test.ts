@@ -1,4 +1,10 @@
-import { GameStateSchema, MonoQuerySchema, type GameState, type MonoAnswer } from '@gameslate/sdk';
+import {
+    evaluate,
+    GameStateSchema,
+    MonoQuerySchema,
+    type GameState,
+    type MonoAnswer,
+} from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { need } from '../unity/need.js';
 import { MOST_UNFINISHED } from '../unity/steady.js';
@@ -20,6 +26,7 @@ import { ROOMS } from './rooms.js';
 import { FakeGame, VITALS, type FakeState } from './running.fixtures.js';
 import { QUERY } from './running.js';
 import { source } from './source.js';
+import { isSo, STORY_KNOWN } from './story.js';
 
 function start(state: Partial<FakeState> = {}) {
     const game = new FakeGame(state);
@@ -229,6 +236,18 @@ describe('what the save says (HK-24)', () => {
         expect(poll().flags).toMatchObject({ [VISITED_KNOWN]: true });
         game.enter('Menu_Title');
         expect(poll().flags).toMatchObject({ [VISITED_KNOWN]: false });
+    });
+
+    it('HK-44: who was met is told apart from a story that can’t be read', () => {
+        const { game, poll } = start({ held: { slyRescued: true } });
+        const now = poll();
+        expect(now.flags).toMatchObject({ [STORY_KNOWN]: true });
+        expect([isSo('slyRescued'), isSo('jijiMet')].map(c => evaluate(c, now))).toEqual([
+            'met',
+            'unmet',
+        ]);
+        game.enter('Menu_Title');
+        expect(poll().flags).toMatchObject({ [STORY_KNOWN]: false });
     });
 
     it('the walls broken are those the save has as broken, and nothing else in a room', () => {

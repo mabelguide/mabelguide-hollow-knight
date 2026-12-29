@@ -4,6 +4,21 @@ import type { Read } from './items.js';
 import { findRoom } from './rooms.js';
 import { STATIONS } from './stations.js';
 
+/* each goes to yes where the player is told who it is. Sly's is his rescue: his shop is met after */
+const PEOPLE_MET = [
+    'slyRescued',
+    'metIselda',
+    'jijiMet',
+    'metCharmSlug',
+    'metLegEater',
+    'metNailsmith',
+    'metRelicDealerShop',
+    'metBanker',
+    'metHunter',
+    'metMoth',
+    'godseekerUnlocked',
+] as const;
+
 /*
  * How far the story is, from the save's own fields and the rooms it says the player has been in. All
  * of it is one set, sent only when both were read: Next goes by what is not done yet, and half an
@@ -11,6 +26,8 @@ import { STATIONS } from './stations.js';
  */
 
 export const STORY_SET = 'story';
+/** Whether that set is sent: a set not sent answers nothing, and this always does. */
+export const STORY_KNOWN = 'storyKnown';
 
 /* what sets each was read in the game's own scenes: the field goes to yes where the thing happens */
 export const STORY_YESES = [
@@ -28,6 +45,7 @@ export const STORY_YESES = [
     'hegemolDefeated',
     'openedBlackEggDoor',
     'killedHollowKnight',
+    ...PEOPLE_MET,
     ...STATIONS.map(s => s.field),
 ] as const;
 export const STORY_COUNTS = ['fireballLevel', 'quakeLevel'] as const;
@@ -72,6 +90,11 @@ export function isSo(fact: StoryFact): Condition {
     guard(bit >= 0, () => `the story has no ${fact}`);
     return hasBit(STORY_SET, bit);
 }
+
+/** Not so, or not read: a pin's `hiddenWhen` takes an "unknown" for a no, and would show it. */
+export const isNotKnownSo = (fact: StoryFact): Condition => ({
+    any: [{ not: { flag: STORY_KNOWN } }, { not: isSo(fact) }],
+});
 
 /** What the save's own fields say, read there and then: a misread belongs to that read. */
 export const storyHeld = (read: StoryRead): readonly StoryFact[] => [

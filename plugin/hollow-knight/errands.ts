@@ -2,7 +2,7 @@ import type { Catalogue, Condition } from '@gameslate/sdk';
 import { isAnyGrubHome, isVisited } from './bits.js';
 import { need } from '../unity/need.js';
 import type { AreaId } from './areas.js';
-import { markId } from './marks.js';
+import { markId, namedId } from './marks.js';
 import { findRoom } from './rooms.js';
 import { TOLL_STATIONS, TOWN_STATION, type Station } from './stations.js';
 import { isSo } from './story.js';
@@ -38,6 +38,7 @@ const onceMet = (met: Condition): Pick<Errand, 'when' | 'availableWhen' | 'revea
 
 const HOME = 'Crossroads_38';
 const FORGE = 'Ruins1_04';
+const SMITH = markId('pin_shop_nailsmith', FORGE);
 
 const station = (
     { field, scene, area, name }: Station & { field: Parameters<typeof isSo>[0] },
@@ -86,7 +87,11 @@ const aside: Errand[] = [
             done: { any: NAILS.slice(n).map(nail => ({ has: nail })) },
         })),
         ...onceMet(seen(FORGE)),
-        ...there('pin_shop_nailsmith', FORGE, 'city-of-tears'),
+        /* his pin, by whichever of its names the Map has it */
+        pins: [
+            { when: isSo('metNailsmith'), locationId: 'city-of-tears', pinId: namedId(SMITH) },
+            { locationId: 'city-of-tears', pinId: SMITH },
+        ],
     },
 ];
 

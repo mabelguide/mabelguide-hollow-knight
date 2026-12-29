@@ -49,6 +49,7 @@ names come from the game's own assemblies.
   roots, cocoons and grubs stand where the room's own file has them.
 - **What you haven't seen** is held back: a room until you have been in it, a place behind a breakable
   wall until you break it, an area's name until you reach it.
+  A shop, or a person, goes by a plain word ("Shop", "Someone to meet") until your save says you have met them.
   King's Pass goes by its own name, as the game prints it, and Dirtmouth's waits for Dirtmouth.
 
 A grub's pin ticks itself once the save has it freed. The others can be marked done by hand.
@@ -97,6 +98,7 @@ No reference yet.
   Cliffs), they do on ours too.
 - **Can be wrong:** the three grubs in one room of the City of Tears share a pin, and it ticks with the first of them,
   as the game's own does. The count has all three.
+- **Can be wrong:** a person's pin you marked done by hand is a new pin once you have met them, and not done.
 - **Can be wrong:** a breakable wall opens its hidden place on the Map when the game writes it down, as
   you leave the room or rest, not as it breaks.
 - **Can be wrong:** Next goes one way through an open game. It is always a step you can do, not always the
@@ -134,7 +136,9 @@ No reference yet.
   every one of them, in order. Next never went back and never named a step already done or out of reach. Items
   held what the save held, no more and no less. The Map drew the rooms visited, and no hidden place before
   its wall was broken. They found two faults, both fixed: a finished step's words could name an area not yet
-  come to, and Dirtmouth's stag station was ticked from the start.
+  come to, and Dirtmouth's stag station was ticked from the start. In them Sly, Iselda, Salubra, Lemm and Leg Eater
+  are met in some and not yet in others; none of the rest is met in any, so when their names come was read in the
+  game's own scenes alone.
 - Some of those saves on the real game (2026-12-29), copies again, from the first hour to late on: the game
   loaded each one. On four of them geo, spells, abilities, things carried, charms and notches were compared
   with its own pages, and matched. On four, their maps filled in by hand, the rooms visited stood where the
