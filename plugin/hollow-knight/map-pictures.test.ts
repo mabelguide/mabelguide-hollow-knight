@@ -149,9 +149,7 @@ describe('a drawing that isn’t there (HK-48)', () => {
 });
 
 describe('where the outlines come first (HK-49)', () => {
-    /* the layer's own word for it, which the core this plugin is built with doesn't know yet */
-    const opensAs = (built: Built, key: string) =>
-        (layerOf(built.places.get(key)) as { opensAs?: string }).opensAs;
+    const opensAs = (built: Built, key: string) => layerOf(built.places.get(key)).opensAs;
 
     it('HK-49: in Dirtmouth and Howling Cliffs, whichever room the player is in', () => {
         for (const id of ['dirtmouth', AREA]) {
