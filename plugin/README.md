@@ -134,10 +134,11 @@ No reference yet.
   its wall was broken. They found two faults, both fixed: a finished step's words could name an area not yet
   come to, and Dirtmouth's stag station was ticked from the start.
 - Some of those saves on the real game (2026-12-29), copies again, from the first hour to late on: the game
-  loaded each one, and geo, spells, abilities, things carried, charms and notches were as its own pages showed.
-  The rooms visited stood
-  where the game's own map has them, its maps filled in by hand.
-- Seen happening on the real game (2026-12-29), each started beside the thing by a save filled in by hand:
+  loaded each one. On four of them geo, spells, abilities, things carried, charms and notches were compared
+  with its own pages, and matched. On four, their maps filled in by hand, the rooms visited stood where the
+  game's own map has them.
+- Seen happening on the real game (2026-12-29), most started beside the thing by a save filled in
+  by hand, some with more health and a stronger nail:
   walking out of King's Pass ticked its step and made the well Next. Paying a stag station's toll ticked it
   and took the geo. A grub freed was counted. A broken wall's hidden place came on the Map on leaving the
   room, not before. A Wanderer's Journal picked up was one more under Carried. A death and the geo lost showed too.
