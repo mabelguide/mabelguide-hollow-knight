@@ -78,6 +78,7 @@ function reader(memory: GameMemory): () => Omit<GameState, 'provenance'> {
     let running: Running | null = null;
     /* of the save that is open, and of no other: what a part last said goes with its save */
     let parts: ReturnType<typeof partsOf> | null = null;
+    let save: bigint | null = null;
     let seen: OnMap | null = null;
 
     /* A shop, a dream or a palace is no room of the game's map: the player is shown where they went
@@ -102,12 +103,14 @@ function reader(memory: GameMemory): () => Omit<GameState, 'provenance'> {
             return NOTHING_READ;
         }
         const session = running.session.read();
-        if (!session) {
+        /* the menu between two saves may pass unseen */
+        if (!session || session.save !== save) {
+            save = session?.save ?? null;
             seen = null;
             parts = null;
             running.game.forget();
-            return NOTHING_READ;
         }
+        if (!session) return NOTHING_READ;
         parts ??= partsOf(memory, running.game);
         const here = follow(parts.place.read(session));
         const vitals = parts.vitals.read(session);

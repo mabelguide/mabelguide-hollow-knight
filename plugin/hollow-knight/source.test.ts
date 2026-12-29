@@ -203,6 +203,19 @@ describe('another save opened (HK-28)', () => {
         expect(told).toEqual([]);
     });
 
+    it('HK-28: nor where the menu between the two was never seen', () => {
+        const { now: whole } = switched(null);
+        const { game, poll } = start(FIRST);
+        poll();
+        game.play(SECOND);
+        /* the list of rooms, which the first save's part would answer for */
+        game.unreadable = game.fieldAt(game.save, 'save', 'scenesVisited');
+        const now = poll();
+        expect(now.flags).toMatchObject({ [VISITED_KNOWN]: false });
+        game.unreadable = null;
+        expect(said(poll())).toEqual(said(whole));
+    });
+
     it('HK-28: and the poll after says all of it', () => {
         const { now: whole, asked } = switched(null);
         for (const at of asked) expect(said(switched(at).next)).toEqual(said(whole));
