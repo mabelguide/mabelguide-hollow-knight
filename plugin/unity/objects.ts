@@ -97,10 +97,10 @@ export class Objects {
         return this.follow([object], cls, field)[0] ?? NO_OBJECT;
     }
 
-    /** The objects in an array, its first `count` places. */
-    array(array: bigint, count: number): bigint[] {
+    /** The objects in `count` places of an array, from its first or a later one. */
+    array(array: bigint, count: number, from = 0): bigint[] {
         if (count === 0) return [];
-        const start = array + BigInt(this.classes.objects.arrayItems);
+        const start = array + BigInt(this.classes.objects.arrayItems + from * POINTER_BYTES);
         const [places] = this.at([start], count * POINTER_BYTES);
         return Array.from({ length: count }, (_, i) =>
             places ? places.readBigUInt64LE(i * POINTER_BYTES) : NO_OBJECT,

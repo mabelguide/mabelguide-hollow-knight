@@ -115,7 +115,9 @@ No reference yet.
   (`every-room.test.ts`, with your own copy of the game).
 - On the real game (2026-12-29), a copy of a new save run without a screen or sound, read by this reader
   through the core's: the title, the first room, walking both ways, a jump, a pause, five masks, no soul
-  and no geo, as the game's own screen showed. A poll took under 1 ms.
+  and no geo, as the game's own screen showed. A poll took under 1 ms on that new save. A late one keeps far more
+  of its rooms, so a poll reads 200 of those things at most; on the made-up game, in the core's sandbox, 4,000 took
+  no longer than 2,500. A late save hasn't been timed in the real game.
 - The same through the app itself (2026-12-29), a daemon of its own with this plugin built: it asked to
   read the game, said "on the game's title screen", then showed the first room, the arrow in it and
   following a walk, full masks, no soul and no geo.

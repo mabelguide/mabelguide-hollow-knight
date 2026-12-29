@@ -2,7 +2,7 @@ import { getMonoStatic, type Bytes, type MonoFound, type MonoQuery } from '@game
 import type { GameMemory } from '@gameslate/sdk/plugin';
 import { LIST, LIST_CLASS, NO_OBJECT, Objects, Unread } from '../unity/objects.js';
 import type { Point } from '../unity/scene.js';
-import { finished, unfinished, type Look } from '../unity/steady.js';
+import { finished, MOST_UNFINISHED, unfinished, type Look } from '../unity/steady.js';
 import { isWall, wallBit } from './bits.js';
 import {
     BAG_COUNTS,
@@ -94,11 +94,14 @@ const MENU_SCENE = 'Menu_Title';
 /* well past the game's own, and far short of a misread number */
 const MOST_UNITS = 100_000;
 const MOST_SCENES = 2000;
-const MOST_THINGS = 4096;
 const MOST_COUNT = 10_000_000;
 const NAME_CHARS = 120;
 /* what one poll reads of a long list's names: the sandbox gives a poll 250 ms */
 const NAMES_A_POLL = 100;
+/* and of the things in the rooms, of which a save has more the further it is */
+const THINGS_A_POLL = 200;
+/* about twice the game's own; all of them read before a part is given up on */
+const MOST_THINGS = THINGS_A_POLL * MOST_UNFINISHED;
 
 export interface Player {
     /** in the room's own world */
@@ -132,13 +135,6 @@ export interface Session {
     readonly save: bigint;
 }
 
-/* a thing's record: where its two names are, and its bit if it is a wall */
-interface Thing {
-    readonly id: bigint;
-    readonly scene: bigint;
-    readonly wall: number | null;
-}
-
 function keepOnly(kept: Map<bigint, unknown>, places: readonly bigint[]): void {
     const now = new Set(places);
     for (const at of kept.keys()) if (!now.has(at)) kept.delete(at);
@@ -154,8 +150,17 @@ export class RunningGame {
         scenesVisited: new Map<bigint, string>(),
         scenesGrubRescued: new Map<bigint, string>(),
     };
-    /* the things done, by where their records are, as long */
-    private readonly things = new Map<bigint, Thing>();
+    /* read some at a time, round and round: the game puts a new record in the place of the old one, so
+     * what a place on the list held last time says nothing of it now */
+    private readonly things = {
+        list: NO_OBJECT,
+        /** the place to read from next */
+        next: 0,
+        /** whether every place was read since the list was new */
+        isWhole: false,
+        /** the bit of each broken wall, by its place */
+        walls: new Map<number, number>(),
+    };
 
     constructor(memory: GameMemory, classes: MonoFound) {
         this.objects = new Objects(memory, classes);
@@ -183,7 +188,13 @@ export class RunningGame {
 
     /** The next save is another player's, and its names may take the places of this one's. */
     forget(): void {
-        for (const kept of [...Object.values(this.names), this.things]) kept.clear();
+        for (const kept of Object.values(this.names)) kept.clear();
+        this.startOver(NO_OBJECT);
+    }
+
+    private startOver(list: bigint): void {
+        Object.assign(this.things, { list, next: 0, isWhole: false });
+        this.things.walls.clear();
     }
 
     /** Null on the way from one room to the next. */
@@ -294,35 +305,55 @@ export class RunningGame {
         if (rooms === NO_OBJECT) throw new Unread('no record of the rooms');
         const list = this.objects.followOne(rooms, 'rooms', 'persistentBoolItems');
         if (list === NO_OBJECT) throw new Unread('no list of things in rooms');
+        /* a list of its own for each save */
+        if (list !== this.things.list) this.startOver(list);
         const { items, count } = this.objects.held(list, MOST_THINGS);
-        const things = this.objects.array(items, count).filter(at => at !== NO_OBJECT);
-        const { at, read } = this.objects.parts(things, 'thing', THING_PARTS);
-        const done = things.flatMap((thing, i) => {
+        const { walls, next } = this.things;
+        for (const place of walls.keys()) if (place >= count) walls.delete(place);
+        const from = next < count ? next : 0;
+        const places = this.objects.array(items, Math.min(count - from, THINGS_A_POLL), from);
+        const broken = this.wallsIn(places);
+        places.forEach((_, i) => {
+            const wall = broken.get(i);
+            if (wall === undefined) walls.delete(from + i);
+            else walls.set(from + i, wall);
+        });
+        this.things.next = from + places.length;
+        this.things.isWhole ||= this.things.next >= count;
+        if (!this.things.isWhole) return unfinished<readonly number[]>(null);
+        return finished([...walls.values()]);
+    }
+
+    /* the bits of the walls broken among these records, by which of them each is */
+    private wallsIn(places: readonly bigint[]): ReadonlyMap<number, number> {
+        const things = places.flatMap((thing, n) => (thing === NO_OBJECT ? [] : [{ thing, n }]));
+        const { at, read } = this.objects.parts(
+            things.map(t => t.thing),
+            'thing',
+            THING_PARTS,
+        );
+        const done = things.flatMap(({ n }, i) => {
             const bytes = read[i];
             if (bytes?.readUInt8(at('activated')) !== 1) return [];
             const id = bytes.readBigUInt64LE(at('id'));
-            return [{ thing, id, scene: bytes.readBigUInt64LE(at('sceneName')) }];
+            return [{ n, id, scene: bytes.readBigUInt64LE(at('sceneName')) }];
         });
-        keepOnly(
-            this.things,
-            done.map(d => d.thing),
+        const ids = this.textsOf(done.map(d => d.id));
+        const broken = done.flatMap((d, i) => {
+            const id = ids[i];
+            return id && isWall(id) ? [{ ...d, id }] : [];
+        });
+        const scenes = this.textsOf(broken.map(b => b.scene));
+        return new Map(
+            broken.flatMap(({ n, id }, i): Array<[number, number]> => {
+                const scene = scenes[i];
+                return scene ? [[n, wallBit(scene, id)]] : [];
+            }),
         );
-        /* one with another name is another thing, in the place of the last */
-        const fresh = done.filter(({ thing, id, scene }) => {
-            const known = this.things.get(thing);
-            return known?.id !== id || known.scene !== scene;
-        });
-        const now = fresh.slice(0, NAMES_A_POLL);
-        const [ids, scenes] = [now.map(n => n.id), now.map(n => n.scene)].map(texts =>
-            this.objects.texts(texts, NAME_CHARS),
-        );
-        now.forEach(({ thing, id, scene }, i) => {
-            const [name, room] = [ids?.[i], scenes?.[i]];
-            const wall = name && room && isWall(name) ? wallBit(room, name) : null;
-            this.things.set(thing, { id, scene, wall });
-        });
-        if (fresh.length > now.length) return unfinished<readonly number[]>(null);
-        return finished(done.flatMap(({ thing }) => this.things.get(thing)?.wall ?? []));
+    }
+
+    private textsOf(places: readonly bigint[]): ReadonlyArray<string | null> {
+        return this.objects.texts(places, NAME_CHARS);
     }
 }
 

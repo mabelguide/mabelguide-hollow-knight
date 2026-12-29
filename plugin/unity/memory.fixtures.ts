@@ -63,6 +63,8 @@ export class FakeMemory {
     /** the addresses read */
     readonly reads: bigint[] = [];
     readonly said: string[] = [];
+    /** where each text is */
+    readonly texts = new Set<bigint>();
     private readonly bytes = new Uint8Array(MEMORY_BYTES);
     /* 1 where something is */
     private readonly there = new Uint8Array(MEMORY_BYTES);
@@ -156,6 +158,7 @@ export class FakeMemory {
         const at = this.alloc(isLast ? length : length + AFTER_TEXT.length);
         if (!isLast) this.put(at + BigInt(length), AFTER_TEXT);
         this.rewriteText(at, value);
+        this.texts.add(at);
         return at;
     }
     /** Another text where one was, no longer than it: the game freed that one and used its place. */
@@ -178,6 +181,13 @@ export class FakeMemory {
         const items = this.alloc(OBJECTS.arrayItems + (objects.length + 1) * POINTER);
         objects.forEach((o, i) => this.write(items + BigInt(OBJECTS.arrayItems + i * POINTER), o));
         return this.object(LIST, { _items: items, _size: objects.length });
+    }
+
+    /** Another object in a list's place, as the game puts one there. */
+    setItem(list: bigint, n: number, object: bigint): void {
+        const at = this.fieldAt(list, LIST, '_items');
+        const items = new DataView(this.bytes.buffer).getBigUint64(Number(at), true);
+        this.write(items + BigInt(OBJECTS.arrayItems + n * POINTER), object);
     }
 
     /** An array of `Vector2`. */

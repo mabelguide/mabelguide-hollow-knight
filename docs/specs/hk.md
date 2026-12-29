@@ -69,6 +69,8 @@ Done when: walking, being hit, picking up geo and going through a door each show
 - **HK-26** One read that fails changes nothing on the page; a part that fails for five seconds is left
   out, and the plugin's log says which.
 - **HK-28** With another save opened, nothing of the last one is said, whichever read fails first.
+- **HK-29** However far a save is, one poll reads no more of the things it keeps of its rooms: some at a time, round
+  and round, all within five seconds. None is told of until all were read once.
 
 ## What is held
 

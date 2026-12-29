@@ -320,6 +320,75 @@ describe('what the save says (HK-24)', () => {
         });
     });
 
+    describe('a late save’s many records (HK-29)', () => {
+        const WALL = 'Breakable Wall';
+        const broken = (...scenes: string[]) => wallBits(scenes.map(s => wallBit(s, WALL)));
+        /* no more than a save can be read whole in, a poll that fails included */
+        const A_SWEEP = MOST_UNFINISHED;
+
+        /* every one finished and a wall, which takes the most reads */
+        function late(count: number) {
+            const { game, poll } = start();
+            const record = (scene: string, activated = true) =>
+                game.object('thing', {
+                    id: game.text(WALL),
+                    sceneName: game.text(scene),
+                    activated,
+                });
+            const [id, sceneName] = [game.text(WALL), game.text(HERE)];
+            const records = Array.from({ length: count }, () =>
+                game.object('thing', { id, sceneName, activated: true }),
+            );
+            game.record(records);
+            const sweep = () => Array.from({ length: A_SWEEP }, poll);
+            return { game, poll, record, sweep };
+        }
+
+        function mostReads(count: number): number {
+            const { game, poll, sweep } = late(count);
+            sweep();
+            const reads = Array.from({ length: A_SWEEP }, () => {
+                game.reads.length = 0;
+                expect(poll().flagSets?.[BROKEN_SET]).toEqual(broken(HERE));
+                return game.reads.length;
+            });
+            return Math.max(...reads);
+        }
+
+        it('HK-29: a poll reads no more of 5,000 records than of 500', () => {
+            const reads = mostReads(500);
+            expect(reads).toBeLessThan(700);
+            expect(mostReads(5000)).toBe(reads);
+        });
+
+        it.each([0, 2499, 4999])('HK-29: a wall whose record is number %i shows in a sweep', n => {
+            const { game, poll, record, sweep } = late(5000);
+            sweep();
+            /* the game puts a new record in the place of the old one */
+            game.setItem(game.records, n, record(THERE));
+            sweep();
+            expect(poll().flagSets?.[BROKEN_SET]).toEqual(broken(HERE, THERE));
+        });
+
+        it('HK-29: nothing is said of them until all are read, and then it stays said', () => {
+            const { poll, sweep } = late(5000);
+            expect(poll().flagSets?.[BROKEN_SET]).toBeUndefined();
+            sweep();
+            for (const { flagSets } of sweep())
+                expect(flagSets?.[BROKEN_SET]).toEqual(broken(HERE));
+        });
+
+        it('HK-29: none of them outlives its save, wherever the reading had come to', () => {
+            const things = [{ scene: THERE, id: WALL, isDone: true }];
+            for (const polls of [1, 3, A_SWEEP]) {
+                const { game, poll } = late(1000);
+                for (let i = 0; i < polls; i++) poll();
+                game.play({ things });
+                expect(poll().flagSets?.[BROKEN_SET]).toEqual(broken(THERE));
+            }
+        });
+    });
+
     it('a long list is read over some polls, and nothing is said of it until it is whole', () => {
         const visited = ROOMS.slice(0, 250).map(r => r.scene);
         const { poll } = start({ visited });
@@ -355,8 +424,9 @@ describe('a read that fails (HK-26)', () => {
             game.unreadable = null;
             expect(strip(poll())).toEqual(whole);
         }
-        /* a text's first piece may run past the heap's end: it alone is asked for again, shorter */
-        expect(heardAgain).toEqual([game.sceneText]);
+        /* a text's first piece may run past the heap's end: texts alone are asked for again, shorter */
+        expect(heardAgain).toContain(game.sceneText);
+        expect(heardAgain.filter(at => !game.texts.has(at))).toEqual([]);
     });
 
     it('says nothing of a part that can’t be read for long, and says why', () => {
