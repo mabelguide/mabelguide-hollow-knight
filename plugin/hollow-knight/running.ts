@@ -36,11 +36,13 @@ const VITAL_PARTS = {
     MPReserve: 4,
     MPReserveMax: 4,
     geo: 4,
+    /* each one freed: the game's list of them has rooms, and one room has three */
+    grubsCollected: 4,
+    /* the map that marks them, had before the first is freed */
+    hasPinGrub: 1,
 } as const;
-/* the save's word that lifeblood was met, and that grubs were before the first is freed: the map
- * that marks them */
+/* the save's word that lifeblood was met */
 const COCOONS_MET = 'scenesEncounteredCocoon';
-const GRUBS_MARKED = 'hasPinGrub';
 const HERO = '<hero_ctrl>k__BackingField';
 const THING_PARTS = { id: 8, sceneName: 8, activated: 1 };
 
@@ -67,13 +69,7 @@ export const QUERY: MonoQuery = {
     heroState: { ...own('HeroControllerStates'), fields: ['facingRight'] },
     save: {
         ...SAVE_CLASS,
-        fields: [
-            ...Object.keys(VITAL_PARTS),
-            COCOONS_MET,
-            GRUBS_MARKED,
-            'scenesVisited',
-            'scenesGrubRescued',
-        ],
+        fields: [...Object.keys(VITAL_PARTS), COCOONS_MET, 'scenesVisited', 'scenesGrubRescued'],
     },
     [BAG.cls]: fieldsOf(BAG),
     [CHARMS.cls]: fieldsOf(CHARMS),
@@ -125,6 +121,7 @@ export interface VitalsNow {
     readonly geo: number;
     readonly lifeblood?: number;
     readonly soulReserve?: number;
+    readonly grubs?: number;
 }
 
 /** Nothing but the menu, or a save being played. */
@@ -195,7 +192,8 @@ export class RunningGame {
 
     vitals({ save }: Session): VitalsNow {
         const { at, read } = this.objects.parts([save], 'save', VITAL_PARTS);
-        const count = (field: keyof typeof VITAL_PARTS) => countIn(read[0], at(field), field);
+        const count = (field: Exclude<keyof typeof VITAL_PARTS, 'hasPinGrub'>) =>
+            countIn(read[0], at(field), field);
         const now = {
             masks: count('health'),
             masksMax: count('maxHealth'),
@@ -206,10 +204,13 @@ export class RunningGame {
         /* a save half filled in */
         if (now.masksMax === 0) throw new Unread('a player of no masks');
         const lifeblood = count('healthBlue');
+        const grubs = count('grubsCollected');
+        const marksGrubs = yesIn(read[0], at('hasPinGrub'), 'hasPinGrub');
         return {
             ...now,
             ...(lifeblood > 0 || this.hasMetCocoon(save) ? { lifeblood } : {}),
             ...(count('MPReserveMax') > 0 ? { soulReserve: count('MPReserve') } : {}),
+            ...(grubs > 0 || marksGrubs ? { grubs } : {}),
         };
     }
 
@@ -217,12 +218,6 @@ export class RunningGame {
         const met = this.objects.followOne(save, 'save', COCOONS_MET);
         if (met === NO_OBJECT) throw new Unread(`no ${COCOONS_MET}`);
         return this.objects.held(met, MOST_SCENES).count > 0;
-    }
-
-    /** Whether the player's own map marks the grubs. */
-    marksGrubs({ save }: Session): boolean {
-        const [read] = this.objects.each([save], 'save', GRUBS_MARKED, YES_BYTES);
-        return yesIn(read, 0, GRUBS_MARKED);
     }
 
     /** Everything carried but the charms. */

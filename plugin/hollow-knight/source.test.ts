@@ -5,6 +5,7 @@ import { MOST_UNFINISHED } from '../unity/steady.js';
 import {
     areaBits,
     BROKEN_SET,
+    grubBits,
     GRUBS_SET,
     HERE_SET,
     REACHED_SET,
@@ -135,7 +136,7 @@ describe('the menu (HK-23)', () => {
 
 describe('what the save says (HK-24)', () => {
     it('HK-24: masks, soul and geo are the game’s own', () => {
-        expect(start({ grubs: [HERE, THERE] }).poll().counters).toMatchObject({
+        expect(start({ grubs: [HERE, THERE, THERE] }).poll().counters).toMatchObject({
             masks: VITALS.health,
             masksMax: VITALS.maxHealth,
             lifeblood: VITALS.healthBlue,
@@ -143,7 +144,7 @@ describe('what the save says (HK-24)', () => {
             soulMax: VITALS.maxMP,
             soulReserve: VITALS.MPReserve,
             geo: VITALS.geo,
-            grubs: 2,
+            grubs: 3,
         });
     });
 
@@ -151,7 +152,7 @@ describe('what the save says (HK-24)', () => {
         const { flagSets } = start({ visited: [THERE, INDOORS], grubs: [THERE] }).poll();
         expect(flagSets?.[VISITED_SET]).toEqual(roomBits([HERE, THERE]));
         expect(flagSets?.[REACHED_SET]).toEqual(areaBits([HERE]));
-        expect(flagSets?.[GRUBS_SET]).toEqual(roomBits([THERE]));
+        expect(flagSets?.[GRUBS_SET]).toEqual(grubBits([THERE]));
     });
 
     it('HK-09: says which area they are in, and whether the rooms visited are read', () => {

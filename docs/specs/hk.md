@@ -22,7 +22,7 @@ who knows the game says which area it is.
   graves the game's own map marks are pinned: a bench, a root, a cocoon and Dirtmouth's doors where the
   room's own file has them, the rest where the map marks them. A mark this version doesn't know
   stops the build rather than vanish.
-- **HK-05** A grub is pinned in its room, and ticks when the save has it freed.
+- **HK-05** A grub is pinned in its room, and ticks when the save has one freed there.
 - **HK-06** A way into another area is pinned, and a tap opens that area's map.
 - **HK-07** The Whole map has every room of every area, each area in its own colour and by its name; a
   tap on the name opens the area.
@@ -57,7 +57,8 @@ Done when: walking, being hit, picking up geo and going through a door each show
 - **HK-22** In a shop, a dream or a palace, none of which the game's map has, the Map keeps the place
   they went in by.
 - **HK-23** With no save open, in the menu, nothing of a save is said.
-- **HK-24** Masks, soul, lifeblood, geo and grubs freed are the game's own numbers.
+- **HK-24** Masks, soul, lifeblood, geo and grubs freed are the game's own numbers: the grubs its count of them, not
+  the length of its list of rooms, for one room has three.
 - **HK-27** In play Items has no section for what this version doesn't read, and each thing it reads has
   a place of its own: no "Gear".
 - **HK-25** While the game can't be read, still starting or a version the core refuses, nothing is

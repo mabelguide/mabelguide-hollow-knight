@@ -4,6 +4,7 @@ import { finished, Steady } from '../unity/steady.js';
 import {
     areaBits,
     BROKEN_SET,
+    grubBits,
     GRUBS_SET,
     HERE_SET,
     REACHED_SET,
@@ -100,7 +101,6 @@ function reader(memory: GameMemory): () => Omit<GameState, 'provenance'> {
         const vitals = parts.vitals.read();
         const visited = parts.visited.read();
         const grubs = parts.grubs.read();
-        const marksGrubs = parts.marksGrubs.read() ?? false;
         const walls = parts.walls.read();
         const bag = parts.bag.read();
         const charms = parts.charms.read();
@@ -124,7 +124,7 @@ function reader(memory: GameMemory): () => Omit<GameState, 'provenance'> {
                 ...(been
                     ? { [VISITED_SET]: roomBits(been), [REACHED_SET]: reachedBits(been) }
                     : {}),
-                ...(grubs ? { [GRUBS_SET]: roomBits(grubs) } : {}),
+                ...(grubs ? { [GRUBS_SET]: grubBits(grubs) } : {}),
                 ...(story && been ? { [STORY_SET]: storyBits(story, been) } : {}),
                 ...(walls ? { [BROKEN_SET]: wallBits(walls) } : {}),
                 ...(charms ? { [WORN_SET]: wornBits(charms.worn) } : {}),
@@ -133,7 +133,6 @@ function reader(memory: GameMemory): () => Omit<GameState, 'provenance'> {
                 ...vitals,
                 ...bag?.counters,
                 ...charms?.counters,
-                ...(grubs && (grubs.length > 0 || marksGrubs) ? { grubs: grubs.length } : {}),
             },
         };
     };
@@ -148,13 +147,12 @@ function partsOf(memory: GameMemory, game: RunningGame) {
     return {
         open: () => (now = session.read()),
         place: inSave("the player's place", s => finished(game.place(s))),
-        vitals: inSave("the player's masks and soul", s => finished(game.vitals(s))),
+        vitals: inSave("the player's masks, soul and grubs", s => finished(game.vitals(s))),
         visited: inSave('the rooms visited', s => game.scenes(s, 'scenesVisited')),
-        grubs: inSave('the grubs freed', s => game.scenes(s, 'scenesGrubRescued')),
+        grubs: inSave('the rooms grubs were freed in', s => game.scenes(s, 'scenesGrubRescued')),
         bag: inSave('the things carried', s => finished(game.bag(s))),
         charms: inSave('the charms', s => finished(game.charms(s))),
         story: inSave('how far the story is', s => finished(game.story(s))),
-        marksGrubs: inSave('whether grubs are marked', s => finished(game.marksGrubs(s))),
         walls: inSave('the walls broken', () => game.walls()),
     };
 }

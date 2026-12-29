@@ -15,6 +15,7 @@ export interface FakeState {
     /** false: the player's object is destroyed; null: there is none */
     alive: boolean | null;
     visited: readonly string[];
+    /** the room of each grub freed: a room of three is here three times */
     grubs: readonly string[];
     /** the rooms a lifeblood cocoon was met in */
     cocoons: readonly string[];
@@ -90,7 +91,9 @@ export class FakeGame extends FakeMemory {
         this.save = this.object('save', {
             ...VITALS,
             scenesVisited: this.scenes(now.visited),
-            scenesGrubRescued: this.scenes(now.grubs),
+            /* as the game keeps them: a count of all, and each room once */
+            grubsCollected: now.grubs.length,
+            scenesGrubRescued: this.scenes([...new Set(now.grubs)]),
             scenesEncounteredCocoon: this.scenes(now.cocoons),
             hasPinGrub: false,
         });

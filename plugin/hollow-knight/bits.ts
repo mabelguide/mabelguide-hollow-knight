@@ -15,7 +15,7 @@ export const VISITED_SET = 'visited';
 export const REACHED_SET = 'reached';
 /** the area the player is in now */
 export const HERE_SET = 'here';
-/** the rooms whose grub is home */
+/** the rooms a grub was freed in, and whether there is one: no count, for one room has three */
 export const GRUBS_SET = 'grubs';
 
 /** the walls and floors the player has broken, for the hidden places behind them */
@@ -67,13 +67,10 @@ export const isVisitedKnown: Condition = { flag: VISITED_KNOWN };
 
 export const isGrubHome = (room: Pick<RoomRow, 'index'>): Condition =>
     hasBit(GRUBS_SET, room.index);
-const WHOLE_BYTE = 0xff;
+/* some of their rooms are on no map of the game's: a bit of its own, past the rooms' */
+const ANY_GRUB = ROOMS.length;
 /** Whether any grub at all is home. */
-export const isAnyGrubHome: Condition = {
-    any: Array.from({ length: Math.ceil(ROOMS.length / 8) }, (_, index) => ({
-        bit: { set: GRUBS_SET, index, mask: WHOLE_BYTE },
-    })),
-};
+export const isAnyGrubHome: Condition = hasBit(GRUBS_SET, ANY_GRUB);
 
 export const isBroken = (scene: string, wall: string): Condition =>
     hasBit(BROKEN_SET, wallBit(scene, wall));
@@ -87,6 +84,12 @@ export const roomBits = (scenes: Iterable<string>): number[] =>
         ROOMS.length,
         roomsOf(scenes).map(r => r.index),
     );
+
+export const grubBits = (scenes: readonly string[]): number[] =>
+    setBits(ANY_GRUB + 1, [
+        ...roomsOf(scenes).map(r => r.index),
+        ...(scenes.length > 0 ? [ANY_GRUB] : []),
+    ]);
 
 export const wallBits = (bits: Iterable<number>): number[] => setBits(WALL_BITS, bits);
 

@@ -95,6 +95,8 @@ No reference yet.
   you can pass by.
 - **Can be wrong:** where rooms lie on top of each other on the game's own map (most of all in Howling
   Cliffs), they do on ours too.
+- **Can be wrong:** the three grubs in one room of the City of Tears share a pin, and it ticks with the first of them,
+  as the game's own does. The count has all three.
 - **Can be wrong:** a breakable wall opens its hidden place on the Map when the game writes it down, as
   you leave the room or rest, not as it breaks.
 - **Can be wrong:** Next goes one way through an open game. It is always a step you can do, not always the

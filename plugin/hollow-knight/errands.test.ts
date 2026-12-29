@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { need } from '../unity/need.js';
 import { missionsShown } from './missions.fixtures.js';
 import { pack } from './pack.js';
-import { findRoom } from './rooms.js';
+import { findRoom, ROOMS } from './rooms.js';
 import { FakeGame, NEW_SAVE, type FakeState } from './running.fixtures.js';
 import { QUERY } from './running.js';
 import { source } from './source.js';
@@ -77,9 +77,20 @@ describe('grubs and the nail (HK-41)', () => {
             expect(one.counters?.[need(grubs.progress, 'no count').counter]).toBe(1);
             expect(statusIn(grubs, one)).toBe('active');
         }
-        const every = Array.from({ length: need(grubs.progress, 'no count').target }, () => 'Town');
+        /* three share one room, and the game's list has that room once */
+        const TOWER = 'Ruins2_11';
+        const { target } = need(grubs.progress, 'no count');
+        const alone = ROOMS.map(r => r.scene).filter(scene => scene !== TOWER);
+        const every = [TOWER, TOWER, TOWER, ...alone].slice(0, target);
         expect(statusIn(grubs, save({ grubs: every }))).toBe('done');
         expect(statusIn(grubs, save({ grubs: every.slice(1) }))).toBe('active');
+    });
+
+    it('HK-41: the first grub counts too where its room is on no map of the game’s', () => {
+        const one = save({ grubs: ['Ruins_House_01'] });
+        expect(findRoom('Ruins_House_01')).toBeUndefined();
+        expect(isThere(grubs, one)).toBe(true);
+        expect(missionsShown(one, 'found')).toContain('- Free the grubs');
     });
 
     it('HK-41: his home is on the Map only once it is seen', () => {
