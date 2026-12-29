@@ -77,14 +77,15 @@ export class Drawings {
     }
 
     /** The lines around what a cell shows, in its drawing's own pixels from the bottom left. */
-    private outline(laid: readonly Laid[], n: number): Lines {
+    private outline(laid: readonly Laid[], boxes: readonly Box[], n: number): Lines {
         const own = need(laid[n], `no drawing ${n}`);
         /* the Whole map lays more of them than an area's */
         const key = `${own.cell}|${laid.length}`;
         const held = this.outlines.get(key);
         if (held) return held;
-        const over = this.piecesOver(own, laid.slice(n + 1));
-        const lines = shapeOf(this.cut(own.art), at => over.some(isInked => isInked(at)));
+        const box = need(boxes[n], `no box ${n}`);
+        const later = laid.filter((l, i) => i > n && l.isPiece && isOver(boxes[i] ?? box, box));
+        const lines = shapeOf(this.cut(own.art), this.piecesOver(own, later));
         guard(
             lines.length > 0 || own.hasPieces,
             () => `${readSprite(own.art.sprite).name} is an empty drawing`,
@@ -101,25 +102,24 @@ export class Drawings {
     private piecesOver(own: Laid, later: readonly Laid[]): Array<(at: Point) => boolean> {
         const place = this.fit(own.art, ON_THE_MAP);
         const picture = this.cut(own.art);
-        const box = need(boxesOf([own])[0], 'a drawing has a box');
-        return later
-            .filter(piece => piece.isPiece && boxesOf([piece]).some(its => isOver(its, box)))
-            .flatMap(({ art }) => {
-                const theirs = this.cut(art);
-                const its = this.fit(art, ON_THE_MAP);
-                const there = (at: Point): Point => takeBack(its, put(place, at));
-                const isInked = (at: Point) => inkAt(theirs, there(at)).alpha >= FAINTEST;
-                let [both, other] = [0, 0];
-                for (let y = 0; y < picture.height; y++)
-                    for (let x = 0; x < picture.width; x++) {
-                        const at: Point = [x + 0.5, y + 0.5];
-                        const [mine, over] = [inkAt(picture, at), inkAt(theirs, there(at))];
-                        if (mine.alpha < FAINTEST || over.alpha < FAINTEST) continue;
-                        both++;
-                        if (Math.abs(mine.grey - over.grey) > NO_ONE_SEES) other++;
-                    }
-                return other > both * DRAWN_AGAIN ? [isInked] : [];
-            });
+        return later.flatMap(({ art }) => {
+            const theirs = this.cut(art);
+            const its = this.fit(art, ON_THE_MAP);
+            const there = (at: Point): Point => takeBack(its, put(place, at));
+            const isInked = (at: Point) => inkAt(theirs, there(at)).alpha >= FAINTEST;
+            let [both, other] = [0, 0];
+            for (let y = 0; y < picture.height; y++)
+                for (let x = 0; x < picture.width; x++) {
+                    const at: Point = [x + 0.5, y + 0.5];
+                    const mine = inkAt(picture, at);
+                    if (mine.alpha < FAINTEST) continue;
+                    const over = inkAt(theirs, there(at));
+                    if (over.alpha < FAINTEST) continue;
+                    both++;
+                    if (Math.abs(mine.grey - over.grey) > NO_ONE_SEES) other++;
+                }
+            return other > both * DRAWN_AGAIN ? [isInked] : [];
+        });
     }
 
     /** From a drawing's own pixels, up being up, to the paper. */
@@ -133,9 +133,10 @@ export class Drawings {
 
     /** What each cell shows of the picture: the app cuts it to these. */
     shapes(laid: readonly Laid[], paper: Fit): AreaShapes {
+        const boxes = boxesOf(laid);
         const rows = laid.map(({ cell, art }, n) => {
             const fit = this.fit(art, paper);
-            const path = this.outline(laid, n)
+            const path = this.outline(laid, boxes, n)
                 .map(line => `M${line.map(p => pathPoint(put(fit, p))).join('L')}Z`)
                 .join('');
             return { cell, path: path || NOTHING };
@@ -191,21 +192,29 @@ export function inkAt({ width, height, pixels }: Picture, [x, y]: Point) {
     return { grey: pixels[at + 1] ?? 0, alpha: pixels[at + 3] ?? 0 };
 }
 
-function shapeOf(picture: Picture, isHidden: (at: Point) => boolean): Point[][] {
-    const { width, height } = picture;
+function shapeOf(picture: Picture, over: ReadonlyArray<(at: Point) => boolean>): Point[][] {
+    const { width, height, pixels } = picture;
     const grid = new Grid((width + 2 * RIM) / PER_UNIT, (height + 2 * RIM) / PER_UNIT);
+    const isInk = (x: number, y: number) =>
+        x < width && (pixels[((height - 1 - y) * width + x) * PIXEL_BYTES + 3] ?? 0) >= FAINTEST;
+    /* a stretch of ink at a time: the plugin's sandbox is slow at single steps */
     for (let y = 0; y < height; y++)
         for (let x = 0; x < width; x++) {
-            if (inkAt(picture, [x, y]).alpha < FAINTEST) continue;
+            const start = x;
+            while (isInk(x, y)) x++;
+            if (x === start) continue;
             for (let up = 0; up <= 2 * RIM; up++) {
-                const from = (y + up) * grid.width + x;
-                grid.cells.fill(1, from, from + 2 * RIM + 1);
+                const row = (y + up) * grid.width;
+                grid.cells.fill(1, row + start, row + x + 2 * RIM);
             }
         }
     /* the rim too: it may reach over what is hidden */
-    for (let y = 0; y < grid.height; y++)
-        for (let x = 0; x < grid.width; x++)
-            if (isHidden([x - RIM + 0.5, y - RIM + 0.5])) grid.cells[y * grid.width + x] = 0;
+    if (over.length > 0)
+        for (let y = 0; y < grid.height; y++)
+            for (let x = 0; x < grid.width; x++) {
+                const at: Point = [x - RIM + 0.5, y - RIM + 0.5];
+                if (over.some(isInked => isInked(at))) grid.cells[y * grid.width + x] = 0;
+            }
     return outlinesOf(grid, cell => cell === 1, TRUE).map(line =>
         line.map(([x, y]): Point => [x * PER_UNIT - RIM, y * PER_UNIT - RIM]),
     );

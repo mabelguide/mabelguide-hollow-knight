@@ -32,7 +32,7 @@ const LEFT_HAND: ReadonlyArray<readonly [number, number]> = [
 
 /** Closed lines around the squares `isIn` holds, in the game's units, those on the left hand. */
 export function outlinesOf(grid: Grid, isIn: (cell: number) => boolean, detail: Detail): Point[][] {
-    const { width, height } = grid;
+    const { width, height, cells } = grid;
     const inside = (x: number, y: number) =>
         x >= 0 && y >= 0 && x < width && y < height && isIn(grid.at(x, y));
     /* the bottom sides already walked: every closed line has one */
@@ -40,7 +40,9 @@ export function outlinesOf(grid: Grid, isIn: (cell: number) => boolean, detail: 
     const out: Point[][] = [];
     for (let y = 0; y < height; y++)
         for (let x = 0; x < width; x++) {
-            if (walked[y * width + x] === 1 || !inside(x, y) || inside(x, y - 1)) continue;
+            /* most squares end here, so it calls nothing it needn't: the sandbox is slow at calls */
+            if (!isIn(cells[y * width + x] ?? 0) || walked[y * width + x] === 1) continue;
+            if (inside(x, y - 1)) continue;
             const line = walk([x, y], inside, (cx, cy) => {
                 walked[cy * width + cx] = 1;
             });
