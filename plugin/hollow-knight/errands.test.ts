@@ -12,6 +12,7 @@ import { missionsShown } from './missions.fixtures.js';
 import { pack } from './pack.js';
 import { findRoom } from './rooms.js';
 import { FakeGame, NEW_SAVE, type FakeState } from './running.fixtures.js';
+import { QUERY } from './running.js';
 import { source } from './source.js';
 import { STATIONS, TOLL_STATIONS, TOWN_STATION } from './stations.js';
 
@@ -54,7 +55,12 @@ describe('stag stations (HK-41)', () => {
         const now = save({ held: { openedDeepnest: true } });
         expect(isThere(m, now)).toBe(true);
         expect(statusIn(m, now)).toBe('active');
-        expect(statusIn(m, save({ held: { openedTown: true } }))).toBe('done');
+        expect(statusIn(m, save({ held: { openedTownBuilding: true } }))).toBe('done');
+    });
+
+    it('HK-41: the town’s own field is not the one that every new save has set', () => {
+        /* `openedTown` puts the town on the stag's list from the start; its doors are still shut */
+        expect(QUERY.story?.fields).not.toContain('openedTown');
     });
 });
 

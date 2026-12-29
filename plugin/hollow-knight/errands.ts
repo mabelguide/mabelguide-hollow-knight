@@ -95,7 +95,7 @@ const stags: Errand[] = [
     station(
         TOWN_STATION,
         { any: TOLL_STATIONS.map(s => isSo(s.field)) },
-        'It can’t be opened from outside: ride a stag there once, from any other station.',
+        'It opens from the inside only: ride a stag there from any other station, and let yourself out.',
     ),
 ];
 

@@ -9,9 +9,10 @@ export interface Station {
     readonly name: string;
 }
 
-/** Opened by the first stag that arrives; every other one by its own toll. */
+/** Opened from the inside, by whoever comes on a stag; every other one by its own toll. Not by
+ * `openedTown`, which is so in every new save. */
 export const TOWN_STATION = {
-    field: 'openedTown',
+    field: 'openedTownBuilding',
     scene: 'Town',
     area: 'dirtmouth',
     name: 'Dirtmouth',
