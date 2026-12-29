@@ -16,6 +16,7 @@ import {
     type HeldNow,
     type Read,
 } from './items.js';
+import { isPickupName, PICKUP_FIELDS, pickupKey, type PickupField } from './pickups.js';
 import { STORY_COUNTS, STORY_YESES, storyHeld, type StoryFact } from './story.js';
 
 /*
@@ -53,6 +54,7 @@ const SAVE_CLASS = own('PlayerData');
 const BAG = { cls: 'bag', yeses: BAG_YESES, counts: BAG_COUNTS } as const;
 const CHARMS = { cls: 'charms', yeses: CHARM_YESES, counts: CHARM_COUNTS } as const;
 const STORY = { cls: 'story', yeses: STORY_YESES, counts: STORY_COUNTS } as const;
+const FINDS = { cls: 'finds', yeses: PICKUP_FIELDS, counts: [] } as const;
 const WORN = { cls: 'worn', yeses: WORN_FIELDS, counts: [] } as const;
 const fieldsOf = ({ yeses, counts }: { yeses: readonly string[]; counts: readonly string[] }) => ({
     ...SAVE_CLASS,
@@ -74,6 +76,7 @@ export const QUERY: MonoQuery = {
     [BAG.cls]: fieldsOf(BAG),
     [CHARMS.cls]: fieldsOf(CHARMS),
     [WORN.cls]: fieldsOf(WORN),
+    [FINDS.cls]: fieldsOf(FINDS),
     [STORY.cls]: fieldsOf(STORY),
     rooms: { ...own('SceneData'), fields: ['persistentBoolItems'], statics: ['_instance'] },
     thing: { ...own('PersistentBoolData'), fields: Object.keys(THING_PARTS) },
@@ -135,6 +138,17 @@ export interface Session {
     readonly save: bigint;
 }
 
+/** What the save has written down of the things in the rooms. */
+export interface RoomRecords {
+    /** the walls broken, as bits */
+    readonly walls: readonly number[];
+    /** by `pickupKey`: whether each thing to pick up is taken, and what covers it gone */
+    readonly pickups: ReadonlyMap<string, boolean>;
+}
+type RoomRecord =
+    | { readonly kind: 'wall'; readonly bit: number }
+    | { readonly kind: 'pickup'; readonly key: string; readonly isDone: boolean };
+
 function keepOnly(kept: Map<bigint, unknown>, places: readonly bigint[]): void {
     const now = new Set(places);
     for (const at of kept.keys()) if (!now.has(at)) kept.delete(at);
@@ -158,8 +172,8 @@ export class RunningGame {
         next: 0,
         /** whether every place was read since the list was new */
         isWhole: false,
-        /** the bit of each broken wall, by its place */
-        walls: new Map<number, number>(),
+        /** what each place's record says, but for those nothing asks for */
+        found: new Map<number, RoomRecord>(),
     };
 
     constructor(memory: GameMemory, classes: MonoFound) {
@@ -194,7 +208,7 @@ export class RunningGame {
 
     private startOver(list: bigint): void {
         Object.assign(this.things, { list, next: 0, isWhole: false });
-        this.things.walls.clear();
+        this.things.found.clear();
     }
 
     /** Null on the way from one room to the next. */
@@ -299,8 +313,14 @@ export class RunningGame {
         return finished(places.flatMap(at => names.get(at) ?? []));
     }
 
-    /** The walls broken, as bits. The game writes them down when the player leaves the room. */
-    walls(): Look<readonly number[]> {
+    /** The save's own word for the things to pick up that a record alone can't settle. */
+    finds({ save }: Session): (field: PickupField) => boolean {
+        return this.asked(save, FINDS).is;
+    }
+
+    /** The walls broken and the things taken. The game writes them down when the player leaves the
+     * room. */
+    records(): Look<RoomRecords> {
         const rooms = this.objects.objectAt(this.rooms);
         if (rooms === NO_OBJECT) throw new Unread('no record of the rooms');
         const list = this.objects.followOne(rooms, 'rooms', 'persistentBoolItems');
@@ -308,46 +328,56 @@ export class RunningGame {
         /* a list of its own for each save */
         if (list !== this.things.list) this.startOver(list);
         const { items, count } = this.objects.held(list, MOST_THINGS);
-        const { walls, next } = this.things;
-        for (const place of walls.keys()) if (place >= count) walls.delete(place);
+        const { found, next } = this.things;
+        for (const place of found.keys()) if (place >= count) found.delete(place);
         const from = next < count ? next : 0;
         const places = this.objects.array(items, Math.min(count - from, THINGS_A_POLL), from);
-        const broken = this.wallsIn(places);
+        const read = this.recordsIn(places);
         places.forEach((_, i) => {
-            const wall = broken.get(i);
-            if (wall === undefined) walls.delete(from + i);
-            else walls.set(from + i, wall);
+            const record = read.get(i);
+            if (record === undefined) found.delete(from + i);
+            else found.set(from + i, record);
         });
         this.things.next = from + places.length;
         this.things.isWhole ||= this.things.next >= count;
-        if (!this.things.isWhole) return unfinished<readonly number[]>(null);
-        return finished([...walls.values()]);
+        if (!this.things.isWhole) return unfinished<RoomRecords>(null);
+        const all = [...found.values()];
+        return finished({
+            walls: all.flatMap(r => (r.kind === 'wall' ? [r.bit] : [])),
+            pickups: new Map(all.flatMap(r => (r.kind === 'pickup' ? [[r.key, r.isDone]] : []))),
+        });
     }
 
-    /* the bits of the walls broken among these records, by which of them each is */
-    private wallsIn(places: readonly bigint[]): ReadonlyMap<number, number> {
+    /* what these records say, by which of them each is */
+    private recordsIn(places: readonly bigint[]): ReadonlyMap<number, RoomRecord> {
         const things = places.flatMap((thing, n) => (thing === NO_OBJECT ? [] : [{ thing, n }]));
         const { at, read } = this.objects.parts(
             things.map(t => t.thing),
             'thing',
             THING_PARTS,
         );
-        const done = things.flatMap(({ n }, i) => {
+        const all = things.flatMap(({ n }, i) => {
             const bytes = read[i];
-            if (bytes?.readUInt8(at('activated')) !== 1) return [];
+            if (!bytes) return [];
+            const isDone = yesIn(bytes, at('activated'), 'a thing done');
             const id = bytes.readBigUInt64LE(at('id'));
-            return [{ n, id, scene: bytes.readBigUInt64LE(at('sceneName')) }];
+            return [{ n, isDone, id, scene: bytes.readBigUInt64LE(at('sceneName')) }];
         });
-        const ids = this.textsOf(done.map(d => d.id));
-        const broken = done.flatMap((d, i) => {
-            const id = ids[i];
-            return id && isWall(id) ? [{ ...d, id }] : [];
+        const names = this.textsOf(all.map(d => d.id));
+        const asked = all.flatMap((d, i) => {
+            const name = names[i];
+            const isAsked = name && ((d.isDone && isWall(name)) || isPickupName(name));
+            return isAsked ? [{ ...d, name }] : [];
         });
-        const scenes = this.textsOf(broken.map(b => b.scene));
+        const scenes = this.textsOf(asked.map(b => b.scene));
         return new Map(
-            broken.flatMap(({ n, id }, i): Array<[number, number]> => {
+            asked.flatMap(({ n, name, isDone }, i): Array<[number, RoomRecord]> => {
                 const scene = scenes[i];
-                return scene ? [[n, wallBit(scene, id)]] : [];
+                if (!scene) return [];
+                const key = pickupKey(scene, name);
+                if (key !== undefined) return [[n, { kind: 'pickup', key, isDone }]];
+                if (!isDone || !isWall(name)) return [];
+                return [[n, { kind: 'wall', bit: wallBit(scene, name) }]];
             }),
         );
     }

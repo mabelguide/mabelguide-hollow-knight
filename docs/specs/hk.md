@@ -129,6 +129,44 @@ that step.
   None of them names an area that such a player may not have come to; a sleeper's step may name the area the
   memorial tells of.
 
+## The game's own drawings
+
+The maintainer, 2026-12-29, of the outlines: "good progress", and wanted more than outlines. Shown the game's own
+map drawings, on a phone and an iPad, they said yes to those first, but in Dirtmouth and Howling Cliffs, with
+Render still there to switch by, and to pins for what there is to pick up.
+
+Done when: each area and the Whole map look like the game's own map, the rooms been in stand out from the rest,
+the arrow stands believably in what is drawn, and nothing hidden shows early.
+
+- **HK-45** Building makes a picture of each area and of the Whole map from the game's own finished drawings of its
+  rooms, each where the game's map has it, in the two tones of its area's colour. A room is cut out by the
+  shape of its drawing.
+- **HK-46** The ground and the line of a room been in are both stronger than the app's grey for one not been in,
+  in every area.
+- **HK-47** A part of a room the game draws apart is nothing at all, not even grey, until the save lists it, as the
+  game's own map waits for it; until then its room shows nothing where that part is painted.
+- **HK-48** A drawing with nothing on it stops the build, by its name, but for a room the game draws only in parts:
+  that shows with its parts.
+- **HK-49** The outlines come first where the drawing is too far from the ground for the arrow to be believed: in an
+  area where under three quarters of the floor is on the drawing or within four of its pixels, and elsewhere in a
+  room where under half is. Those are Dirtmouth, Howling Cliffs and ten rooms. Render is there to pick.
+
+## Things to pick up
+
+Done when: a thing ticks itself by the save's own word, and none is drawn that the save doesn't say is there.
+
+- **HK-50** Charms, charm notches, mask shards, vessel fragments, ore, eggs, relics, keys, chests and the
+  abilities that lie about are each pinned once, where the room's own file has it. Geo rocks aren't. One that isn't in its
+  room's file stops the build.
+- **HK-51** One that is there is a "?", and is named and ticked once it is taken: a charm or an ability at once, the rest
+  when the game writes them down, as the player leaves the room or rests.
+- **HK-52** Where the save has no word of one in a room been in, or can't be read, it isn't drawn, at any
+  level. In a room not been in it is there, and in one come to for the first time until it is left.
+- **HK-53** One that only comes later (won, given, left by a fight) isn't drawn before the save has seen it.
+- **HK-54** One in a hidden place, behind a wall to break or under the dark the game lifts when the player steps
+  in, isn't drawn before that place is found, or the thing taken.
+- **HK-55** One the save keeps no record of, or whose record is another thing's too, goes by its own field.
+
 ## Left out, on purpose
 
 - In Missions: the endings after the first, the Grimm Troupe and Godhome, bosses that no step needs, the
@@ -137,4 +175,4 @@ that step.
 - Enemies: the core can't yet tell where they stand in this build of Unity (`readUnityPlaces` is
   refused), and a guess is worse than none.
 - Rooms the game's own map leaves out: shops, dreams, the White Palace, Godhome.
-- The game's art behind the ground: outlines first.
+- The rooms' own scenery behind the ground: the game's drawings of them are its map.

@@ -1,4 +1,4 @@
-import { guard, type MapLandmark } from '@gameslate/sdk';
+import { guard, type Condition, type MapLandmark } from '@gameslate/sdk';
 import type { Point } from '../unity/scene.js';
 import { need } from '../unity/need.js';
 import { AREAS, type Area, type AreaId } from './areas.js';
@@ -8,9 +8,10 @@ import { put, takeBack, type Fit } from './frame.js';
 import { roomKey, hashOf } from './hash.js';
 import { MARK_OF, markId, markKind, namedId } from './marks.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
+import { isTaken, isUncovered, isUnknown, type Pickup } from './pickups.js';
 import { fitOf, isPocketOpen, pocketKey, type RoomPlan } from './room-drawing.js';
 import { GRUB_JAR } from './room-file.js';
-import { findRoom } from './rooms.js';
+import { findRoom, type RoomRow } from './rooms.js';
 import { isNotKnownSo } from './story.js';
 import { STEP_PLACES, type StepMark } from './walkthrough.js';
 
@@ -37,7 +38,7 @@ const areaOf = (id: AreaId): Area =>
     );
 
 interface Spot {
-    readonly room: MapRoom;
+    readonly room: RoomRow;
     readonly seen: Seen;
     /** on the paper */
     readonly at: Point;
@@ -46,7 +47,7 @@ interface Spot {
 /** What of the drawing a pin goes with, and when that shows. */
 type Seen = Required<Pick<MapLandmark, 'cell' | 'revealWhen'>>;
 
-const inRoom = (room: MapRoom): Seen => ({
+const inRoom = (room: RoomRow): Seen => ({
     cell: roomKey(room.scene),
     revealWhen: isVisited(room),
 });
@@ -97,7 +98,7 @@ const inBox = ({ x, y, w, h }: Box, [px, py]: Point): Point => [
 
 /** A mark whose thing isn't in a room of the map (it is behind a door): on the room it is beside. */
 export function spotBeside(
-    plans: ReadonlyArray<Pick<RoomPlan, 'room' | 'shown'>>,
+    plans: ReadonlyArray<{ readonly room: RoomRow & Pick<MapRoom, 'box'>; readonly shown: Box }>,
     { kind, at }: Pick<MapMark, 'kind' | 'at'>,
     paper: Fit,
 ): Spot {
@@ -170,8 +171,63 @@ export function pinsOf(
             },
         };
     });
-    return [...marked, ...caught, ...exitsOf(plans, paper), ...stepPins(plans, paper)];
+    return [
+        ...marked,
+        ...caught,
+        ...pickupsOf(plans, paper),
+        ...exitsOf(plans, paper),
+        ...stepPins(plans, paper),
+    ];
 }
+
+/*
+ * The things to pick up: a "?" while one is there, named once it is taken. One in a hidden place goes
+ * with a cell of its own that draws nothing, so its pin is held back as the place is.
+ */
+function pickupsOf(plans: readonly RoomPlan[], paper: Fit): PaperPin[] {
+    return plans.flatMap(plan =>
+        plan.pickups.map(({ pickup, at }): PaperPin => {
+            const id = pickupId(pickup);
+            return {
+                at: put(fitOf(plan, paper), at),
+                pin: {
+                    id,
+                    label: pickup.label,
+                    kind: 'poi',
+                    category: PIN_CATEGORIES.pickups,
+                    cell: hiddenIn(plan, { pickup, at }) ? id : roomKey(plan.room.scene),
+                    revealWhen: isTaken(pickup),
+                    collectedBy: isTaken(pickup),
+                    hiddenWhen: isUnknown(pickup),
+                },
+            };
+        }),
+    );
+}
+
+const pickupId = ({ scene, n }: Pickup): string => idOf('pickup', { scene }, n);
+
+/** When the hidden place a thing is in is open, or the thing taken from it; null for one in the open. */
+function hiddenIn(
+    plan: RoomPlan,
+    { pickup, at }: { readonly pickup: Pickup; readonly at: Point },
+): Condition | null {
+    const pocket = plan.pocketAt(at);
+    const opened = [
+        ...(pocket === null ? [] : [isPocketOpen(plan, pocket)]),
+        ...(pickup.covers.length > 0 ? [isVisited(plan.room), isUncovered(pickup)] : []),
+    ];
+    return opened.length === 0 ? null : { any: [isTaken(pickup), { all: opened }] };
+}
+
+/** The cells of the things in hidden places, and when each is found. */
+export const hiddenPickups = (plans: readonly RoomPlan[]): Array<readonly [string, Condition]> =>
+    plans.flatMap(plan =>
+        plan.pickups.flatMap(p => {
+            const found = hiddenIn(plan, p);
+            return found ? [[pickupId(p.pickup), found] as const] : [];
+        }),
+    );
 
 /** Where the story's steps in these rooms send the player: each is drawn only while it is Next, in a
  * room not visited too, so nothing of it is held back but by Next itself. */

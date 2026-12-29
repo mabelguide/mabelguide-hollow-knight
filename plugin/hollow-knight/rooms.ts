@@ -146,6 +146,35 @@ export const ROOMS: readonly RoomRow[] = ROOMS_BY_AREA.flatMap(([area, scenes]) 
         .map(scene => ({ scene, area })),
 ).map((row, index) => ({ ...row, index }));
 
+/*
+ * A room the game's map draws in more than one piece: the first shows with the room, and each of
+ * these once the player has stood in that part of it, which the game writes down among the rooms they
+ * have been in. Their numbers follow the rooms', so new ones go at the end here too.
+ */
+const PIECE_NAMES = `
+    Crossroads_04_b Crossroads_18_b Crossroads_21_b Crossroads_35_b Waterways_02_b Waterways_04_part_b
+    Cliffs_01_b Cliffs_02_b Cliffs_06_b Fungus1_28_b Deepnest_East_Hornet_b Hive_01_b Hive_03_b
+    Hive_04_b Deepnest_East_02_b Deepnest_East_09_b Fungus1_09_b Fungus1_14_b Fungus2_14_b
+    Fungus2_14_c Fungus2_29_b Fungus3_22_b Fungus3_23_b Fungus3_48_bot Fungus3_48_left Fungus3_48_top
+    Deepnest_30_b Deepnest_41_b Deepnest_43_b Deepnest_44_b RestingGrounds_10_b RestingGrounds_10_c
+    RestingGrounds_10_d Mines_20_b Mines_28_b Abyss_06_Core_b Abyss_18_b Ruins1_18_b Ruins1_31_top
+    Ruins1_31_top_2 Ruins2_07_left Ruins2_07_right
+`;
+
+export interface PieceRow {
+    readonly name: string;
+    /** its number among the rooms the player has been in */
+    readonly index: number;
+}
+/* past the rooms of today, with space for more of them */
+const FIRST_PIECE = 400;
+export const PIECES: readonly PieceRow[] = PIECE_NAMES.trim()
+    .split(/\s+/)
+    .map((name, n) => ({ name, index: FIRST_PIECE + n }));
+export const PLACE_BITS = FIRST_PIECE + PIECES.length;
+const byName = new Map(PIECES.map(p => [p.name, p]));
+export const findPiece = (name: string): PieceRow | undefined => byName.get(name);
+
 const byScene = new Map(ROOMS.map(r => [r.scene, r]));
 
 /** A room of the game's own map; undefined for the scenes it leaves out (shops, dreams, menus). */

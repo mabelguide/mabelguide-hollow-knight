@@ -7,6 +7,7 @@ export const PIN_CATEGORIES = {
     places: 'places',
     grubs: 'grubs',
     dream: 'dream',
+    pickups: 'pickups',
     exits: 'exits',
 } as const;
 export type PinCategoryId = keyof typeof PIN_CATEGORIES;
@@ -29,5 +30,12 @@ export const CATEGORY_LIST: PinCategory[] = [
         doneWord: 'Found',
     },
     { id: PIN_CATEGORIES.dream, label: 'Dreams', shownByDefault: true, icon: 'secret' },
+    {
+        id: PIN_CATEGORIES.pickups,
+        label: 'Things to pick up',
+        shownByDefault: true,
+        icon: 'item',
+        doneWord: 'Collected',
+    },
     { id: PIN_CATEGORIES.exits, label: 'Ways to other areas', shownByDefault: true, icon: 'exit' },
 ];

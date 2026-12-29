@@ -49,7 +49,7 @@ it(
                 PICTURES_ID,
             ]);
             const { outputs } = sandbox.build(GAME_ID, WHOLE_MAP_ID);
-            expect(outputs.map(o => o.kind)).toEqual(['floorplan', 'sharedLayers']);
+            expect(outputs.map(o => o.kind)).toEqual(['image', 'floorplan', 'sharedLayers']);
             const pictures = sandbox.build(GAME_ID, PICTURES_ID).outputs;
             expect(new Set(pictures.map(o => o.kind))).toEqual(new Set(['image']));
         } finally {

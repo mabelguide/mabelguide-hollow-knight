@@ -6,11 +6,14 @@ import {
     polygon,
     renderer,
     sprite,
+    SPRITE_PIXELS,
+    texture,
     type FakeThing,
 } from '../unity/game.fixtures.js';
 import { CLASS } from '../unity/serialized-file.js';
 import type { Point } from '../unity/scene.js';
 import { AREAS } from './areas.js';
+import { PICKUPS } from './pickups.js';
 import { addPictures } from './pictures.fixtures.js';
 import { ROOMS } from './rooms.js';
 import { STEP_PLACES } from './walkthrough.js';
@@ -62,6 +65,12 @@ export interface WorldOptions {
     readonly hasStory?: boolean;
     /** a thing a step looks for that isn't there */
     readonly without?: string;
+    /** where a room's first thing to pick up stands, in place of `PICKUP_AT` */
+    readonly pickupAt?: Point;
+    /** a piece of a room, drawn over the right half of it, by the name of the piece */
+    readonly piece?: string;
+    /** the first room of each area has a drawing with nothing on it */
+    readonly isBlank?: boolean;
 }
 
 export function roomOf(area: number, side: number): string {
@@ -161,6 +170,39 @@ const spotsIn = ({ scene }: FakeRoom, things: readonly FakeThing[]): FakeThing[]
                 : { name: spot, at };
         });
 
+/** where the first thing to pick up in a room stands: each after it is a step further along */
+export const PICKUP_AT: Point = [32, FLOOR + 1];
+const pickupsIn = ({ scene }: FakeRoom, [x, y]: Point): FakeThing[] =>
+    PICKUPS.filter(p => p.scene === scene).map(({ name, under, isLater, isRecorded }, n) => {
+        const thing: FakeThing = {
+            name,
+            at: [x + n, y],
+            isOff: isLater,
+            scripts: isRecorded || under ? { PersistentBoolItem: new ByteWriter().zeros(16) } : {},
+        };
+        return under === undefined ? thing : { name: under, children: [thing] };
+    });
+
+const RGBA32 = 4;
+/** the greys of a made-up drawing: a line all round, on its ground */
+export const [GROUND_GREY, LINE_GREY] = [64, 235];
+/* pixels[0] across and [1] down; the ink is `alpha` strong */
+function drawingOf(folder: FakeFolder, name: string, [across, down]: Point, alpha = 255): number {
+    const [w, h] = [across * SPRITE_PIXELS, down * SPRITE_PIXELS];
+    const pixels = Array.from({ length: w * h }, (_, i) => {
+        const [x, y] = [i % w, Math.floor(i / w)];
+        const isEdge = x === 0 || y === 0 || x === w - 1 || y === h - 1;
+        const grey = isEdge ? LINE_GREY : GROUND_GREY;
+        return [grey, grey, grey, alpha];
+    }).flat();
+    const { resources } = folder;
+    const sheet = resources.object(CLASS.texture, texture([w, h], RGBA32, folder.stream(pixels)));
+    return resources.object(
+        CLASS.sprite,
+        sprite(name, [across, down], [2, 2], { texture: sheet, from: [0, 0] }),
+    );
+}
+
 /** Where a made-up room's middle is on the made-up map. */
 export const middleOnMap = ({ area, side }: FakeRoom): Point => [
     (area * 2 + side) * WIDTH * SCALE,
@@ -172,7 +214,15 @@ export const middleOnMap = ({ area, side }: FakeRoom): Point => [
 export function fakeWorld(
     marks: readonly string[] = ['pin_bench'],
     rise = 0,
-    { rooms: perArea = 2, isOpen = false, hasStory = false, without }: WorldOptions = {},
+    {
+        rooms: perArea = 2,
+        isOpen = false,
+        hasStory = false,
+        without,
+        pickupAt = PICKUP_AT,
+        piece,
+        isBlank,
+    }: WorldOptions = {},
 ): FakeFolder {
     const rooms = roomsOf(perArea, hasStory);
     const folder = new FakeFolder();
@@ -180,21 +230,28 @@ export function fakeWorld(
     for (const room of rooms) {
         const file = folder.scene(room.scene);
         file.add(tileMap);
-        const things = thingsIn(room, isOpen);
+        const things = [...thingsIn(room, isOpen), ...pickupsIn(room, pickupAt)].filter(
+            t => t.name !== without,
+        );
         [...things, ...spotsIn(room, things).filter(t => t.name !== without)].forEach(thing =>
             file.add(thing),
         );
     }
     const { resources } = folder;
-    const drawing = resources.object(
-        CLASS.sprite,
-        sprite('a room', [WIDTH * SCALE, HEIGHT * SCALE]),
-    );
+    const size: Point = [WIDTH * SCALE, HEIGHT * SCALE];
+    const drawing = drawingOf(folder, 'a room', size);
+    const blank = isBlank ? drawingOf(folder, 'a blank', size, 1) : drawing;
+    const half = piece === undefined ? 0 : drawingOf(folder, 'a piece', [size[0] / 2, size[1]]);
+    const pieceOf = (room: FakeRoom): FakeThing[] => {
+        if (piece === undefined || !piece.startsWith(`${room.scene}_`)) return [];
+        const [x, y] = middleOnMap(room);
+        return [{ name: piece, at: [x + size[0] / 4, y], parts: [renderer(half)] }];
+    };
     const pins = marks.map(name => resources.object(CLASS.sprite, sprite(name, [1, 1])));
     const roomOnMap = (room: FakeRoom): FakeThing => ({
         name: room.scene,
         at: middleOnMap(room),
-        parts: [renderer(drawing)],
+        parts: [renderer(room.side === 0 ? blank : drawing)],
         children:
             room.side === 0
                 ? pins.map((id, n) => ({
@@ -209,7 +266,9 @@ export function fakeWorld(
         children: AREAS.map(area => ({
             name: area.onGameMap,
             children: [
-                ...rooms.filter(r => r.area === area.index).map(roomOnMap),
+                ...rooms
+                    .filter(r => r.area === area.index)
+                    .flatMap(r => [roomOnMap(r), ...pieceOf(r)]),
                 {
                     name: 'Grub Pins',
                     children: rooms

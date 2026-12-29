@@ -19,7 +19,7 @@ own and the same in other games, so the game's code beside it is pinned too. Eve
 the player's PC from their own `hollow_knight_Data` folder, with the cog's build button:
 
 - **The maps**, from the game's own map (`Game_Map`, in `resources.assets`), which says where each room
-  goes, and each room's own `level` file, which says what its ground is.
+  goes and has a drawing of it, and each room's own `level` file, which says what its ground is.
 - **The pictures in Items**, from the sprites the game's own inventory page draws them with, each cut out
   of its sheet by its own shape.
 
@@ -37,7 +37,11 @@ names come from the game's own assemblies.
 - **A map for each of 14 areas**, and **Whole map** with all of them, each in its own colour. An area's name
   is on a room of it you have been in, the nearest to its middle; the area you are in has its name on
   your own room, marked "you are here". Tap a name to open that area.
-- **Rooms** are drawn from the ground the game collides with, each where the game's own map has it. The
+- **Render** is the game's own drawing of each room, in its area's colour, and comes first. A room the game draws in
+  parts shows each part as you find it. What you haven't been in is grey.
+- **Outline** comes first in Dirtmouth and Howling Cliffs, and in ten rooms elsewhere: the game draws them far from
+  how they are, and the arrow would stand beside them. The Map's own button switches, and what you pick there holds there.
+- **In Outline, rooms** are drawn from the ground the game collides with, each where the game's own map has it. The
   game's map is drawn by hand, so a room can be squeezed or stretched on it, and ours with it.
 - **Open country** (Dirtmouth, Howling Cliffs) is drawn as far as you can get and a little past it, not to
   the top of its empty sky.
@@ -47,12 +51,15 @@ names come from the game's own assemblies.
 - **Pins**: what the game's own map marks (benches, stag stations, trams, shops, people, hot springs,
   lifeblood cocoons, Whispering Roots, warriors' graves), grubs, and the ways to other areas. Benches,
   roots, cocoons and grubs stand where the room's own file has them.
+- **Things to pick up**: charms, charm notches, mask shards, vessel fragments, pale ore, rancid eggs, relics, keys,
+  chests, and the abilities that lie about, 118 in all. Each is a "?" until you take it, then has its name.
+  One in a hidden place, or that only comes later, isn't drawn before you have found it.
 - **What you haven't seen** is held back: a room until you have been in it, a place behind a breakable
   wall until you break it, an area's name until you reach it.
   A shop, or a person, goes by a plain word ("Shop", "Someone to meet") until your save says you have met them.
   King's Pass goes by its own name, as the game prints it, and Dirtmouth's waits for Dirtmouth.
 
-A grub's pin ticks itself once the save has it freed. The others can be marked done by hand.
+A grub's pin ticks itself once the save has it freed, and a thing's to pick up once it is taken. The others can be marked done by hand.
 
 ## Vitals, Inventory, Missions & Reference
 
@@ -88,13 +95,18 @@ No reference yet.
 - **Not tracked:** where you are in a room the game's own map leaves out (shops, dreams, the White
   Palace, Godhome). The arrow waits where you went in.
 - **Not shown:** enemies and bosses. Mabel can't yet tell where they stand in this version of Unity.
-- **Not shown:** on the Map, charms and items to pick up, geo rocks, levers and gates.
+- **Not shown:** on the Map, geo rocks, levers and gates, and what shops and people sell or give.
 - **Not shown:** the grubs in three rooms that the game's own map leaves out have no pin. They are counted.
 - **Not shown:** in Items, the Hunter's Mark, map pins and markers, and the maps bought.
 - **Not shown:** in Items, a picture of the Hunter's Journal, the Godtuner and Essence: they are names. White
   Fragment is always its left half, and Grimmchild always its first form.
 - **Not shown:** in Missions, the endings after the first, the Grimm Troupe, Godhome, the Stag Nest and the bosses
   you can pass by.
+- **Not shown:** a thing in a room you have been in that your save has no word of. It may be taken or not.
+- **Can be wrong:** in Render the arrow can stand a little beside its room: the game's map is drawn by hand. Of all the
+  floor in the game, 91 parts in 100 are on the drawing or within four of its pixels.
+- **Can be wrong:** a relic, shard, egg, key or chest ticks when the game writes it down, as you leave the room or rest.
+  Charms and abilities tick at once.
 - **Can be wrong:** where rooms lie on top of each other on the game's own map (most of all in Howling
   Cliffs), they do on ours too.
 - **Can be wrong:** the three grubs in one room of the City of Tears share a pin, and it ticks with the first of them,
@@ -151,6 +163,17 @@ No reference yet.
   walking out of King's Pass ticked its step and made the well Next. Paying a stag station's toll ticked it
   and took the geo. A grub freed was counted. A broken wall's hidden place came on the Map on leaving the
   room, not before. A Wanderer's Journal picked up was one more under Carried. A death and the geo lost showed too.
+- The game's drawings (2026-12-29), built from the real files: every room of the game's own map has one, but for three
+  that the game itself draws only in parts. Where the player can stand was put on each drawing, room by room, to
+  settle which open in Outline (`every-room.test.ts`).
+- Things to pick up (2026-12-29), at the same saves from real runs, 301 of them: the charms ticked were the charms held,
+  every time, and so were the Wanderer's Journals, King's Idols and Rancid Eggs counted. Nothing was ticked beyond what a
+  save counts. What the late saves have more of (mask shards, vessel fragments, pale ore, seals, arcane eggs) comes
+  from shops, people and the colosseum, which have no pins. All 118 are where the room's file has them. Of them 79 are taken
+  in some save. **The other 39 are in none**, so their tick rests on the game's own files alone: among them the
+  Collector's Map, the Hunter's Journal and Mark, the Godtuner and five chests in the Royal Waterways.
+- The parts of rooms that the game keeps back: 40 of the 42 were seen to come, at those saves. The two in the Hive weren't.
+- **Not yet seen on the real game:** a thing picked up beside the app with these pins, and Render as the player walks.
 - **Not yet seen on the real game:** the other steps of Missions ticking as they are done, a whole game played
   from start to end beside the app, a nail upgraded, and many things in Items: the Shade Cloak, Monarch Wings,
   Isma's Tear, the nail arts, King's Brand, Void Heart and broken charms among them. Those ran on the made-up game only.

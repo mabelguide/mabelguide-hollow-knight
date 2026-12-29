@@ -9,17 +9,24 @@ import {
     type LocationMeta,
 } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { UnityGame } from '../unity/game-files.js';
+import { Textures } from '../unity/cut-sprite.js';
+import { fieldsOf, UnityGame } from '../unity/game-files.js';
 import { need } from '../unity/need.js';
-import type { Point } from '../unity/scene.js';
+import { Scene, type Collider, type Point } from '../unity/scene.js';
+import { CLASS } from '../unity/serialized-file.js';
 import { AREAS } from './areas.js';
 import { layerOf, onPaper, readDrawing } from './drawing.fixtures.js';
 import { hollowKnightExtractor } from './extractor.js';
-import { partShown, put, takeBack, type Fit } from './frame.js';
+import { fitPart, partShown, put, takeBack, type Fit } from './frame.js';
 import { readGameMap, type Box, type MapRoom } from './game-map.js';
 import { GROUND, gridOf, OPEN, PER_UNIT } from './grid.js';
 import { roomKey } from './hash.js';
+import { planArea } from './map.js';
+import { Drawings, inkAt } from './map-pictures.js';
 import { openGroundOf } from './open-ground.js';
+import { AREA_SHARE, opensInOutline, ROOM_SHARE } from './outline-first.js';
+import { PICKUPS } from './pickups.js';
+import type { RoomPlan } from './room-drawing.js';
 import { readRoomFile, type RoomFile } from './room-file.js';
 import { pack } from './pack.js';
 import { ROOMS } from './rooms.js';
@@ -237,6 +244,122 @@ function doorGaps(
             ];
         }),
     );
+}
+
+/* how near the drawing the player must stand to be on it, in its own pixels */
+const NEAR_DRAWING = 4;
+
+/** How much of a room's floor is on the game's drawing of it, or that near it. */
+function floorOnDrawing(drawings: Drawings, { room, part }: RoomPlan, file: RoomFile) {
+    const paper: Fit = { sx: PAPER_PIXELS, sy: PAPER_PIXELS, dx: 0, dy: 0 };
+    const own = fitPart(part, room.box, paper);
+    const arts = [room.art, ...room.pieces.map(p => p.art)].map(art => ({
+        cut: drawings.cut(art),
+        fit: drawings.fit(art, paper),
+    }));
+    const isOn = (at: Point) =>
+        arts.some(({ cut, fit }) =>
+            around(takeBack(fit, at), NEAR_DRAWING).some(p => inkAt(cut, p).alpha >= CLEAR_INK),
+        );
+    /* where the middle of the player is, standing there */
+    const stood = floorsOf(file).map(([x, y]) => put(own, [x, y + 1]));
+    return { floors: stood.length, on: stood.filter(isOn).length };
+}
+/* about a drawing's own pixels to one of the game's map units */
+const PAPER_PIXELS = 69;
+const CLEAR_INK = 40;
+
+describe('HK-49, HK-54: what was settled on the real files still holds', () => {
+    it.runIf(GAME)(
+        'HK-49: the outlines come first just where the drawing is too far from the ground',
+        () => {
+            const game = new UnityGame(filesOf(GAME ?? ''));
+            const map = readGameMap(game);
+            const drawings = new Drawings(game, new Textures(game));
+            const wrong: string[] = [];
+            for (const area of AREAS) {
+                const rows = planArea(game, map, area).map(plan => ({
+                    scene: plan.room.scene,
+                    ...floorOnDrawing(drawings, plan, readRoomFile(game, plan.room.scene)),
+                }));
+                const sum = (key: 'floors' | 'on') => rows.reduce((n, r) => n + r[key], 0);
+                const share = sum('on') / sum('floors');
+                if (share < AREA_SHARE !== opensInOutline(area.id))
+                    wrong.push(`${area.id} ${share.toFixed(3)}`);
+                if (share < AREA_SHARE) continue;
+                for (const { scene, on, floors } of rows)
+                    if (on / floors < ROOM_SHARE !== opensInOutline(area.id, scene))
+                        wrong.push(`${scene} ${(on / floors).toFixed(3)}`);
+            }
+            expect(wrong).toEqual([]);
+        },
+        WHOLE_GAME_MS,
+    );
+
+    it.runIf(GAME)(
+        'HK-53, HK-54: each thing to pick up is there from the start or not, and under what, as its room’s file says',
+        () => {
+            const game = new UnityGame(filesOf(GAME ?? ''));
+            const wrong: string[] = [];
+            for (const sceneName of new Set(PICKUPS.map(p => p.scene))) {
+                const { pickups } = readRoomFile(game, sceneName);
+                const file = game.scene(sceneName);
+                const scene = new Scene(file);
+                const saved = new Set(
+                    game
+                        .scripts(file, new Set(['PersistentBoolItem']))
+                        .map(({ id }) => file.reader(id).ref().id),
+                );
+                const covers = coversIn(game, scene).filter(c => saved.has(c.gameObject));
+                for (const { pickup, at } of pickups) {
+                    const own = file
+                        .idsOf(CLASS.gameObject)
+                        .filter(id => scene.gameObject(id).name === pickup.name)
+                        .filter(
+                            id => apart([scene.place(id).at.e, scene.place(id).at.f], at) === 0,
+                        );
+                    const say = (what: string) =>
+                        wrong.push(`${sceneName} ${pickup.name}: ${what}`);
+                    if (own.some(id => scene.place(id).on === pickup.isLater))
+                        say('from the start');
+                    if (pickup.isRecorded && !own.some(id => saved.has(id))) say('no record');
+                    const over = covers.filter(c => c.paths.some(p => isWithin(p, at)));
+                    const names = [...new Set(over.map(c => c.name))].sort();
+                    if (names.join() !== [...pickup.covers].sort().join())
+                        say(`under ${names.join()}`);
+                }
+            }
+            expect(wrong).toEqual([]);
+        },
+        WHOLE_GAME_MS,
+    );
+});
+
+/* a cover is a patch of dark that a state machine of this name takes away once the player is in it;
+ * one named for a sound only plays it */
+const UNCOVERS = 'unmasker';
+function coversIn(game: UnityGame, scene: Scene): Collider[] {
+    const { file } = scene;
+    const covers = new Set(
+        game.scripts(file, new Set(['PlayMakerFSM'])).flatMap(({ id }) => {
+            const gameObject = file.reader(id).ref().id;
+            const r = fieldsOf(file, id);
+            r.skip(4);
+            r.ref();
+            return r.string() === UNCOVERS ? [gameObject] : [];
+        }),
+    );
+    return Array.from({ length: 32 }, (_, layer) => scene.colliders(layer))
+        .flat()
+        .filter(c => c.isTrigger && covers.has(c.gameObject) && !/sound/i.test(c.name));
+}
+function isWithin(line: readonly Point[], [px, py]: Point): boolean {
+    let isIn = false;
+    line.forEach(([ax, ay], n) => {
+        const [bx, by] = line[(n + 1) % line.length] ?? [ax, ay];
+        if (ay > py !== by > py && px < ax + ((py - ay) / (by - ay)) * (bx - ax)) isIn = !isIn;
+    });
+    return isIn;
 }
 
 describe('HK-08: a room is drawn to where the player can be', () => {

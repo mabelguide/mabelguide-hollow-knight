@@ -272,7 +272,10 @@ const pinsIn = ({ places }: typeof area, key: string): MapLandmark[] =>
 
 describe('pins (HK-04)', () => {
     it('HK-04: what the game’s own map marks is pinned there, once its room is visited', () => {
-        const pins = pinsIn(area, leftKey).filter(p => p.revealWhen && p.category !== 'exits');
+        const others = ['exits', 'pickups'];
+        const pins = pinsIn(area, leftKey).filter(
+            p => p.revealWhen && !others.includes(p.category ?? ''),
+        );
         expect(pins.map(p => p.label)).toEqual(['Bench', 'Stag station', 'Shop', 'Sly']);
         for (const pin of pins) {
             expect(holds(pin.revealWhen, been(right))).toBe('unmet');
@@ -297,7 +300,7 @@ describe('pins (HK-04)', () => {
 
     it('HK-03: a mark where one room lies over another is the smaller one’s, in either order', () => {
         const over = (scene: string, box: Box) => ({
-            room: { ...need(findRoom(scene), scene), box, fillsBox: true },
+            room: { ...need(findRoom(scene), scene), box },
             shown: box,
         });
         const wide = over(left, { x: 0, y: 0, w: 4, h: 2 });

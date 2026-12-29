@@ -5,7 +5,17 @@ import { AREAS, type Area } from './areas.js';
 import { readGameMap, type GameMap } from './game-map.js';
 import { roomKey } from './hash.js';
 import { buildItemPictures, RESOURCE_PIXELS } from './item-pictures.js';
-import { areaById, buildAreaMap, buildWholeMap, planArea, WHOLE_MAP_ID } from './map.js';
+import {
+    areaById,
+    buildAreaMap,
+    buildWholeMap,
+    paintArea,
+    paintWhole,
+    planArea,
+    WHOLE_MAP_ID,
+} from './map.js';
+import { Drawings } from './map-pictures.js';
+import { Textures, type Picture } from '../unity/cut-sprite.js';
 import type { RoomPlan } from './room-drawing.js';
 import { ROOMS } from './rooms.js';
 
@@ -17,11 +27,13 @@ export const PICTURES_ID = 'item-pictures';
 /** The game's files opened once for all the parts one run builds. */
 class Source {
     readonly game: UnityGame;
+    readonly drawings: Drawings;
     private map: GameMap | undefined;
     private readonly plans = new Map<string, RoomPlan[]>();
 
     constructor(inputs: readonly InputFile[]) {
         this.game = new UnityGame(inputs);
+        this.drawings = new Drawings(this.game, new Textures(this.game));
     }
 
     get gameMap(): GameMap {
@@ -36,17 +48,30 @@ class Source {
     }
 }
 
+const painted = (id: string, picture: Picture): AssetOutput => ({
+    kind: 'image',
+    id,
+    purpose: 'map',
+    encoding: { format: 'webp', quality: 90 },
+    ...picture,
+});
+
 function buildArea(source: Source, area: Area): AssetOutput[] {
-    const { drawing, locations } = buildAreaMap(source.plan(area), source.gameMap, area);
+    const plans = source.plan(area);
+    const { drawing, locations } = buildAreaMap(plans, source.gameMap, area, source.drawings);
     return [
+        painted(area.id, paintArea(plans, source.drawings)),
         { kind: 'floorplan', id: area.id, drawing },
         ...locations.map(({ id, location }): AssetOutput => ({ kind: 'location', id, location })),
     ];
 }
 
 function buildWhole(source: Source): AssetOutput[] {
-    const { drawing, layer } = buildWholeMap(AREAS.map(area => [area, source.plan(area)]));
+    const areas = AREAS.map(area => [area, source.plan(area)] as const);
+    const { drawing, layer } = buildWholeMap(areas, source.drawings);
+    const plans = areas.flatMap(([, own]) => own);
     return [
+        painted(WHOLE_MAP_ID, paintWhole(plans, source.drawings)),
         { kind: 'floorplan', id: WHOLE_MAP_ID, drawing },
         { kind: 'sharedLayers', id: WHOLE_MAP_ID, layers: [layer] },
     ];

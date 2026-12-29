@@ -11,12 +11,23 @@ import type { UnityGame } from '../unity/game-files.js';
 import { need } from '../unity/need.js';
 import type { Point } from '../unity/scene.js';
 import { AREAS, type Area } from './areas.js';
-import { isAnyVisited, isHere, isReached, isVisited, isVisitedKnown } from './bits.js';
+import {
+    hasBit,
+    isAnyVisited,
+    isHere,
+    isReached,
+    isVisited,
+    isVisitedKnown,
+    VISITED_SET,
+} from './bits.js';
 import { AREA_COLOURS, DOOR, LINK } from './colours.js';
 import { paperFor, put, takeBack, type Fit } from './frame.js';
 import type { GameMap } from './game-map.js';
 import { roomKey } from './hash.js';
-import { pinIn, pinsOf, stepPins, toWorld } from './pins.js';
+import { opensInOutline } from './outline-first.js';
+import { boxesOf, laidIn, pieceKey, type Drawings } from './map-pictures.js';
+import type { Picture } from '../unity/cut-sprite.js';
+import { hiddenPickups, pinIn, pinsOf, stepPins, toWorld } from './pins.js';
 import {
     fitOf,
     isPocketOpen,
@@ -81,7 +92,12 @@ function layerOf(
     return { ...paint, paths: drawn.map(r => r.path), cells: drawn.map(r => r.cell) };
 }
 
-function drawingOf(plans: readonly RoomPlan[], area: Area, paper: ReturnType<typeof paperFor>) {
+function drawingOf(
+    plans: readonly RoomPlan[],
+    area: Area,
+    paper: ReturnType<typeof paperFor>,
+    drawings: Drawings,
+) {
     const { ground, line } = AREA_COLOURS[area.id];
     const wall = { stroke: line, strokeWidth: WALL_WIDTH, lineCap: 'round' } as const;
     const fill = { fill: ground, fillRule: 'evenodd' } as const;
@@ -130,7 +146,10 @@ function drawingOf(plans: readonly RoomPlan[], area: Area, paper: ReturnType<typ
     return {
         width: paper.width,
         height: paper.height,
-        layers: layers.filter(l => l.paths.length > 0),
+        layers: [
+            ...layers.filter(l => l.paths.length > 0),
+            drawings.shapes(laidIn(plans), paper.fit),
+        ],
     };
 }
 
@@ -179,11 +198,16 @@ function linksOf(plans: readonly RoomPlan[], paper: Fit) {
 const explored = (plans: readonly RoomPlan[]) =>
     Object.fromEntries(plans.map(({ room }) => [roomKey(room.scene), isVisited(room)]));
 
-const secret = (plans: readonly RoomPlan[]) =>
+type When = readonly [cell: string, shows: Condition];
+const secret = (plans: readonly RoomPlan[]): Record<string, Condition> =>
     Object.fromEntries(
-        plans.flatMap(plan =>
-            plan.pockets.map((_, n) => [pocketKey(plan.room, n), isPocketOpen(plan, n)]),
-        ),
+        plans.flatMap((plan): When[] => [
+            ...plan.pockets.map((_, n): When => [pocketKey(plan.room, n), isPocketOpen(plan, n)]),
+            ...plan.room.pieces.map(({ piece }): When => [
+                pieceKey(piece.name),
+                hasBit(VISITED_SET, piece.index),
+            ]),
+        ]),
     );
 
 /* a layer needs three points that say where it lies */
@@ -201,6 +225,23 @@ const cornersOf = ({ width, height }: { width: number; height: number }, fit: Fi
 
 const affineOf = ({ sx, sy, dx, dy }: Fit): MapLayer['affine'] => [sx, 0, dx, 0, -sy, dy];
 
+/* the longest side: a phone takes the whole of a bigger one apart to show a corner */
+const LONGEST = 3072;
+const scaleOf = ({ width, height }: { width: number; height: number }, most: number): number =>
+    Math.min(most, LONGEST / Math.max(width, height));
+
+const paperOf = (plans: readonly RoomPlan[], size: { perUnit: number; margin: number }) =>
+    paperFor([...plans.map(p => p.shown), ...boxesOf(laidIn(plans))], size);
+
+export function paintArea(plans: readonly RoomPlan[], drawings: Drawings): Picture {
+    const paper = paperOf(plans, AREA_PAPER);
+    return drawings.paint(laidIn(plans), paper, scaleOf(paper, 1));
+}
+export function paintWhole(plans: readonly RoomPlan[], drawings: Drawings): Picture {
+    const paper = paperOf(plans, WHOLE_PAPER);
+    return drawings.paint(laidIn(plans), paper, scaleOf(paper, 2));
+}
+
 /** What a room is called, and when that name is known. */
 function calledIn(area: Area, room?: RoomRow): { name: string; reachedWhen: Condition } {
     const own = room && ownNameOf(room.scene);
@@ -209,50 +250,58 @@ function calledIn(area: Area, room?: RoomRow): { name: string; reachedWhen: Cond
         : { name: area.name, reachedWhen: isReached(area) };
 }
 
-export function buildAreaMap(plans: readonly RoomPlan[], map: GameMap, area: Area): AreaMap {
-    const paper = paperFor(
-        plans.map(p => p.shown),
-        AREA_PAPER,
-    );
+export function buildAreaMap(
+    plans: readonly RoomPlan[],
+    map: GameMap,
+    area: Area,
+    drawings: Drawings,
+): AreaMap {
+    const paper = paperOf(plans, AREA_PAPER);
     const own = <T extends { readonly area: Area }>(all: readonly T[]) =>
         all.filter(m => m.area.id === area.id);
     const pins = pinsOf(plans, { marks: own(map.marks), grubs: own(map.grubs) }, paper.fit);
-    const secretWhen = secret(plans);
+    const secretWhen = { ...secret(plans), ...Object.fromEntries(hiddenPickups(plans)) };
     /* a room goes by its area's name, so it is as reached as its area: the app keeps back the name
      * of any place not reached, wherever it stands */
-    const locationWith = (fit: Fit, { name, reachedWhen } = calledIn(area)): LocationMeta => ({
-        name,
-        levels: [WORLD, name],
-        reachedWhen,
-        map: {
-            viewBox: [paper.width, paper.height],
-            hysteresisMs: HYSTERESIS_MS,
-            layers: [
-                {
-                    id: area.id,
-                    name,
-                    levels: [WORLD, name],
-                    priority: 0,
-                    rooms: [],
-                    svg: `maps/${area.id}.svg`,
-                    affine: affineOf(fit),
-                    headingOffsetDeg: 0,
-                    headingSign: 1,
-                    landmarks: [...cornersOf(paper, fit), ...pins.map(p => pinIn(p, fit))],
-                    exploredWhen: explored(plans),
-                    ...(Object.keys(secretWhen).length > 0 ? { secretWhen } : {}),
-                },
-            ],
-        },
-    });
+    const locationWith = (fit: Fit, room?: RoomRow): LocationMeta => {
+        const { name, reachedWhen } = calledIn(area, room);
+        return {
+            name,
+            levels: [WORLD, name],
+            reachedWhen,
+            map: {
+                viewBox: [paper.width, paper.height],
+                hysteresisMs: HYSTERESIS_MS,
+                layers: [
+                    {
+                        id: area.id,
+                        name,
+                        levels: [WORLD, name],
+                        priority: 0,
+                        rooms: [],
+                        ...(opensInOutline(area.id, room?.scene)
+                            ? { opensAs: 'outline' as const }
+                            : {}),
+                        svg: `maps/${area.id}.svg`,
+                        affine: affineOf(fit),
+                        headingOffsetDeg: 0,
+                        headingSign: 1,
+                        landmarks: [...cornersOf(paper, fit), ...pins.map(p => pinIn(p, fit))],
+                        exploredWhen: explored(plans),
+                        ...(Object.keys(secretWhen).length > 0 ? { secretWhen } : {}),
+                    },
+                ],
+            },
+        };
+    };
     return {
         area,
-        drawing: drawingOf(plans, area, paper),
+        drawing: drawingOf(plans, area, paper, drawings),
         locations: [
             { id: area.id, location: locationWith(paper.fit) },
             ...plans.map(plan => ({
                 id: roomKey(plan.room.scene),
-                location: locationWith(fitOf(plan, paper.fit), calledIn(area, plan.room)),
+                location: locationWith(fitOf(plan, paper.fit), plan.room),
             })),
         ],
     };
@@ -263,15 +312,15 @@ export const WHOLE_MAP_ID = 'whole-map';
 const WHOLE_PAPER = { perUnit: 40, margin: 40 };
 const WHOLE_WALL_WIDTH = 0.75;
 
-export function buildWholeMap(areas: ReadonlyArray<readonly [Area, readonly RoomPlan[]]>): {
+export function buildWholeMap(
+    areas: ReadonlyArray<readonly [Area, readonly RoomPlan[]]>,
+    drawings: Drawings,
+): {
     drawing: FloorplanDrawingOutput;
     layer: SharedLayer;
 } {
     const plans = areas.flatMap(([, own]) => own);
-    const paper = paperFor(
-        plans.map(p => p.shown),
-        WHOLE_PAPER,
-    );
+    const paper = paperOf(plans, WHOLE_PAPER);
     const layers = areas.flatMap(([area, own]): Layer[] => {
         const { ground, line } = AREA_COLOURS[area.id];
         const each = (path: (plan: RoomPlan, fit: Fit) => string) =>
@@ -291,7 +340,11 @@ export function buildWholeMap(areas: ReadonlyArray<readonly [Area, readonly Room
         ];
     });
     return {
-        drawing: { width: paper.width, height: paper.height, layers },
+        drawing: {
+            width: paper.width,
+            height: paper.height,
+            layers: [...layers, drawings.shapes(laidIn(plans), paper.fit)],
+        },
         layer: {
             id: WHOLE_MAP_ID,
             name: 'Whole map',
@@ -309,6 +362,7 @@ export function buildWholeMap(areas: ReadonlyArray<readonly [Area, readonly Room
                 ...stepPins(plans, paper.fit).map(p => pinIn(p, paper.fit)),
             ],
             exploredWhen: explored(plans),
+            secretWhen: secret(plans),
         },
     };
 }

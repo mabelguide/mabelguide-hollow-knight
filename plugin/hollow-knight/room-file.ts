@@ -4,6 +4,7 @@ import { need } from '../unity/need.js';
 import { Scene, type Collider, type Point } from '../unity/scene.js';
 import { CLASS } from '../unity/serialized-file.js';
 import { isWall } from './bits.js';
+import { PICKUPS, type Pickup } from './pickups.js';
 
 /* What a room's own file says of it: its size, its ground, the ways out and where things stand. */
 
@@ -52,6 +53,8 @@ export interface RoomFile {
     /** the things asked for by their own names */
     readonly spots: readonly Thing[];
     readonly breakables: readonly Breakable[];
+    /** where each thing to pick up stands, by its number; one switched off too, for it may come */
+    readonly pickups: ReadonlyArray<{ readonly pickup: Pickup; readonly at: Point }>;
 }
 
 export function readRoomFile(
@@ -65,11 +68,13 @@ export function readRoomFile(
     const stands: Point[] = [];
     const things: Thing[] = [];
     const breakables: Breakable[] = [];
+    const remembered: number[] = [];
     let size: { width: number; height: number } | null = null;
     for (const { id, script } of game.scripts(file, WANTED)) {
         const gameObject = file.reader(id).ref().id;
         const { at: place, on } = scene.place(gameObject);
         const at: Point = [place.e, place.f];
+        if (script === REMEMBERED) remembered.push(gameObject);
         if (script === TILE_MAP) {
             const r = fieldsOf(file, id);
             r.string();
@@ -100,7 +105,29 @@ export function readRoomFile(
         things,
         spots: asked.length > 0 ? namedIn(scene, asked) : [],
         breakables,
+        pickups: PICKUPS.filter(p => p.scene === sceneName).map(pickup => ({
+            pickup,
+            at: placeOf(pickup, scene, remembered),
+        })),
     };
+}
+
+/* Many things of its name may be in the room: it is the one the save remembers, if it does. */
+function placeOf(
+    { name, under, isRecorded, scene: room }: Pickup,
+    scene: Scene,
+    remembered: readonly number[],
+): Point {
+    const all = isRecorded || under !== undefined ? remembered : scene.file.idsOf(CLASS.gameObject);
+    const found = all.filter(
+        id =>
+            scene.gameObject(id).name === name &&
+            (under === undefined || scene.parentNameOf(id) === under),
+    );
+    const [id] = found;
+    guard(id !== undefined && found.length === 1, () => `${found.length} of ${name} in ${room}`);
+    const { at } = scene.place(id);
+    return [at.e, at.f];
 }
 
 /* One of the names met twice would leave its place open. A thing switched off counts: some come only

@@ -18,6 +18,7 @@ import { BUILD_ID, GAME_ID } from './game-id.js';
 import { roomKey } from './hash.js';
 import { ITEMS_KNOWN, WORN_SET, wornBits } from './items.js';
 import { toWorld } from './pins.js';
+import { PICKUPS_KNOWN, pickupsNow } from './pickups.js';
 import { findRoom, type RoomRow } from './rooms.js';
 import { STORY_KNOWN, STORY_SET, storyBits } from './story.js';
 import {
@@ -50,7 +51,12 @@ const NOTHING_READ = {
     locationId: NOWHERE,
     position: null,
     objectives: {},
-    flags: { [VISITED_KNOWN]: false, [ITEMS_KNOWN]: false, [STORY_KNOWN]: false },
+    flags: {
+        [VISITED_KNOWN]: false,
+        [ITEMS_KNOWN]: false,
+        [STORY_KNOWN]: false,
+        [PICKUPS_KNOWN]: false,
+    },
 } satisfies Omit<GameState, 'provenance'>;
 
 /** The room the map shows, and where in it the player stands or left it from. */
@@ -64,6 +70,23 @@ interface Running {
     readonly game: RunningGame;
     readonly session: Steady<Session>;
 }
+
+/** The room the player is in, and whether they had ever been in it before. */
+interface Stay {
+    readonly scene: string;
+    readonly isFirst: boolean;
+    /** the rooms they had been in when last asked, null while that isn't known */
+    readonly been: ReadonlySet<string> | null;
+}
+const NOT_YET: Stay = { scene: '', isFirst: false, been: null };
+
+/* the game counts a room among those been in as soon as the player is in it: whether it is new is
+ * what the list said before */
+const stayIn = (scene: string, been: readonly string[] | null, last: Stay): Stay => ({
+    scene,
+    isFirst: scene === last.scene ? last.isFirst : last.been !== null && !last.been.has(scene),
+    been: been && new Set(been),
+});
 
 /* A player who stands still trembles in the sixth decimal, and each change is sent to every page. */
 const STEPS_A_UNIT = 100;
@@ -80,6 +103,7 @@ function reader(memory: GameMemory): () => Omit<GameState, 'provenance'> {
     let parts: ReturnType<typeof partsOf> | null = null;
     let save: bigint | null = null;
     let seen: OnMap | null = null;
+    let stay: Stay = NOT_YET;
 
     /* A shop, a dream or a palace is no room of the game's map: the player is shown where they went
      * in, until they are back on it. */
@@ -107,6 +131,7 @@ function reader(memory: GameMemory): () => Omit<GameState, 'provenance'> {
         if (!session || session.save !== save) {
             save = session?.save ?? null;
             seen = null;
+            stay = NOT_YET;
             parts = null;
             running.game.forget();
         }
@@ -116,7 +141,8 @@ function reader(memory: GameMemory): () => Omit<GameState, 'provenance'> {
         const vitals = parts.vitals.read(session);
         const visited = parts.visited.read(session);
         const grubs = parts.grubs.read(session);
-        const walls = parts.walls.read(session);
+        const records = parts.records.read(session);
+        const finds = parts.finds.read(session);
         const bag = parts.bag.read(session);
         const charms = parts.charms.read(session);
         const story = parts.story.read(session);
@@ -124,6 +150,17 @@ function reader(memory: GameMemory): () => Omit<GameState, 'provenance'> {
         const held = bag && charms && [...bag.inventory, ...charms.inventory];
         /* the game writes a room down once the player is in it */
         const been = visited && [...visited, session.scene];
+        stay = stayIn(session.scene, been, stay);
+        const pickups =
+            records &&
+            finds &&
+            been &&
+            pickupsNow({
+                records: records.pickups,
+                fields: finds,
+                been: new Set(been),
+                newRoom: stay.isFirst ? stay.scene : null,
+            });
         return {
             ...NOTHING_READ,
             phase: PHASES.get(session.state) ?? 'in_stage',
@@ -134,6 +171,7 @@ function reader(memory: GameMemory): () => Omit<GameState, 'provenance'> {
                 [VISITED_KNOWN]: Boolean(been),
                 [ITEMS_KNOWN]: Boolean(held),
                 [STORY_KNOWN]: Boolean(story && been),
+                [PICKUPS_KNOWN]: Boolean(pickups),
             },
             flagSets: {
                 ...(here ? { [HERE_SET]: areaBits([here.room.scene]) } : {}),
@@ -142,7 +180,8 @@ function reader(memory: GameMemory): () => Omit<GameState, 'provenance'> {
                     : {}),
                 ...(grubs ? { [GRUBS_SET]: grubBits(grubs) } : {}),
                 ...(story && been ? { [STORY_SET]: storyBits(story, been) } : {}),
-                ...(walls ? { [BROKEN_SET]: wallBits(walls) } : {}),
+                ...(records ? { [BROKEN_SET]: wallBits(records.walls) } : {}),
+                ...pickups,
                 ...(charms ? { [WORN_SET]: wornBits(charms.worn) } : {}),
             },
             counters: {
@@ -166,7 +205,8 @@ function partsOf(memory: GameMemory, game: RunningGame) {
         bag: inSave('the things carried', s => finished(game.bag(s))),
         charms: inSave('the charms', s => finished(game.charms(s))),
         story: inSave('how far the story is', s => finished(game.story(s))),
-        walls: inSave('the walls broken', () => game.walls()),
+        records: inSave('the things in the rooms', () => game.records()),
+        finds: inSave('the things found', s => finished(game.finds(s))),
     };
 }
 

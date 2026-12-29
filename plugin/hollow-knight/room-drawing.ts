@@ -35,6 +35,7 @@ export interface RoomPlan {
     readonly things: readonly Thing[];
     /** what the story's steps send the player to here */
     readonly spots: readonly Thing[];
+    readonly pickups: RoomFile['pickups'];
 }
 
 export function planRoom(room: MapRoom, file: RoomFile): RoomPlan {
@@ -67,6 +68,7 @@ export function planRoom(room: MapRoom, file: RoomFile): RoomPlan {
         ways,
         things: file.things,
         spots: file.spots,
+        pickups: file.pickups,
     };
 }
 

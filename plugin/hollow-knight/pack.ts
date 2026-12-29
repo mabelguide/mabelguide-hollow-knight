@@ -3,6 +3,7 @@ import { FLAG_SETS } from './bits.js';
 import { ERRANDS, ERRAND_SECTIONS } from './errands.js';
 import { GAME_ID } from './game-id.js';
 import { ITEM_COUNTERS, ITEM_LAYOUTS, ITEMS, WORN_SET } from './items.js';
+import { PICKUP_SETS } from './pickups.js';
 import { CATEGORY_LIST } from './pin-categories.js';
 import { STORY_SET } from './story.js';
 import { WALKTHROUGH } from './walkthrough.js';
@@ -25,7 +26,7 @@ const COUNTERS: Catalogue['counters'] = [
 const catalogue: Catalogue = {
     items: ITEMS,
     counters: COUNTERS,
-    flagSets: [...FLAG_SETS, WORN_SET, STORY_SET],
+    flagSets: [...FLAG_SETS, WORN_SET, STORY_SET, ...PICKUP_SETS],
     inventoryLayouts: [
         {
             kind: 'counters',

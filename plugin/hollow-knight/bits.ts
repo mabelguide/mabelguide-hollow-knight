@@ -2,7 +2,7 @@ import type { Condition } from '@gameslate/sdk';
 import type { Area } from './areas.js';
 import { AREAS } from './areas.js';
 import { hashOf } from './hash.js';
-import { findRoom, ownNameOf, ROOMS, type RoomRow } from './rooms.js';
+import { findPiece, findRoom, ownNameOf, PLACE_BITS, ROOMS, type RoomRow } from './rooms.js';
 
 /*
  * What the save says of whole rooms and areas, as sets of bits: the running game sends them, and the
@@ -79,10 +79,11 @@ export const isBroken = (scene: string, wall: string): Condition =>
 const roomsOf = (scenes: Iterable<string>): RoomRow[] =>
     [...scenes].flatMap(scene => findRoom(scene) ?? []);
 
+/** The rooms, and the pieces of rooms, among these. */
 export const roomBits = (scenes: Iterable<string>): number[] =>
     setBits(
-        ROOMS.length,
-        roomsOf(scenes).map(r => r.index),
+        PLACE_BITS,
+        [...scenes].flatMap(name => (findRoom(name) ?? findPiece(name))?.index ?? []),
     );
 
 export const grubBits = (scenes: readonly string[]): number[] =>
