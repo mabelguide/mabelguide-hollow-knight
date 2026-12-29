@@ -12,6 +12,7 @@ import { layerOf } from './drawing.fixtures.js';
 import { hollowKnightExtractor } from './extractor.js';
 import { roomKey } from './hash.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
+import { pinIn } from './pins.js';
 import { PICKUPS, PICKUPS_KNOWN } from './pickups.js';
 import { findRoom } from './rooms.js';
 import { FakeGame, type FakeState } from './running.fixtures.js';
@@ -108,10 +109,13 @@ describe('things to pick up (HK-50)', () => {
             expect(pin.world[0]).toBeCloseTo(PICKUP_AT[0] + nth, 3);
             expect(pin.world[2]).toBeCloseTo(PICKUP_AT[1], 3);
             expect(new Set(pins.map(p => p.id)).size).toBe(pins.length);
-            /* each digit is loaded again for every room of the area */
-            for (const at of pins.filter(p => p.kind !== 'calibration').flatMap(p => p.world))
-                expect(at).toBe(Number(at.toFixed(3)));
         }
+    });
+
+    it('HK-50: to a thousandth of a tile, for every digit is loaded again with each room', () => {
+        const pin = { id: 'a', label: 'A', kind: 'poi' } as const;
+        const { world } = pinIn({ at: [1, 2], pin }, { sx: 3, sy: 7, dx: 0, dy: 0 });
+        expect([world[0], Math.abs(world[2])]).toEqual([0.333, 0.286]);
     });
 
     it('HK-50: one that isn’t in its room’s file stops the build', () => {
