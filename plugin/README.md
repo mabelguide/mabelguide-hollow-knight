@@ -89,6 +89,7 @@ No reference yet.
   Palace, Godhome). The arrow waits where you went in.
 - **Not shown:** enemies and bosses. Mabel can't yet tell where they stand in this version of Unity.
 - **Not shown:** on the Map, charms and items to pick up, geo rocks, levers and gates.
+- **Not shown:** the grubs in three rooms that the game's own map leaves out have no pin. They are counted.
 - **Not shown:** in Items, the Hunter's Mark, map pins and markers, and the maps bought.
 - **Not shown:** in Items, a picture of the Hunter's Journal, the Godtuner and Essence: they are names. White
   Fragment is always its left half, and Grimmchild always its first form.
@@ -140,7 +141,7 @@ No reference yet.
   its wall was broken. They found two faults, both fixed: a finished step's words could name an area not yet
   come to, and Dirtmouth's stag station was ticked from the start. In them Sly, Iselda, Salubra, Lemm and Leg Eater
   are met in some and not yet in others; none of the rest is met in any, so when their names come was read in the
-  game's own scenes alone.
+  game's own scenes alone. On the maps built from the real files each person had one pin at every one of those saves.
 - Some of those saves on the real game (2026-12-29), copies again, from the first hour to late on: the game
   loaded each one. On four of them geo, spells, abilities, things carried, charms and notches were compared
   with its own pages, and matched. On four, their maps filled in by hand, the rooms visited stood where the

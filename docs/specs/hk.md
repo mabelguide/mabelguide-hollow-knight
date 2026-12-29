@@ -22,7 +22,8 @@ who knows the game says which area it is.
   graves the game's own map marks are pinned: a bench, a root, a cocoon and Dirtmouth's doors where the
   room's own file has them, the rest where the map marks them. A mark this version doesn't know
   stops the build rather than vanish.
-- **HK-05** A grub is pinned in its room, and ticks when the save has one freed there.
+- **HK-05** A grub is pinned in its room, where the game's own map has that room, and ticks when the save has one
+  freed there.
 - **HK-06** A way into another area is pinned, and a tap opens that area's map.
 - **HK-07** The Whole map has every room of every area, each area in its own colour and by its name; a
   tap on the name opens the area.
