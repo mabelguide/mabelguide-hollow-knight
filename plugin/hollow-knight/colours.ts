@@ -1,0 +1,30 @@
+import type { AreaId } from './areas.js';
+
+/* Our own colours for the areas, each near what the place itself looks like: open ground, and the
+ * line around it. */
+export interface AreaColours {
+    readonly ground: string;
+    readonly line: string;
+}
+
+export const AREA_COLOURS: Readonly<Record<AreaId, AreaColours>> = {
+    dirtmouth: { ground: '#34465c', line: '#a9c1d9' },
+    crossroads: { ground: '#33496a', line: '#9dbbe4' },
+    greenpath: { ground: '#2f5a3c', line: '#9ddc9c' },
+    'fog-canyon': { ground: '#5c4a6e', line: '#d9b8ec' },
+    'fungal-wastes': { ground: '#56562f', line: '#dcd58a' },
+    'city-of-tears': { ground: '#2c4f78', line: '#8fc3f2' },
+    'royal-waterways': { ground: '#2c5a5c', line: '#8fd9d3' },
+    'crystal-peak': { ground: '#63436a', line: '#f0a9e6' },
+    'resting-grounds': { ground: '#49506a', line: '#c2c9e8' },
+    'howling-cliffs': { ground: '#46505a', line: '#bccbd6' },
+    'queens-gardens': { ground: '#2c6052', line: '#a4ead0' },
+    deepnest: { ground: '#3c4150', line: '#aab4cc' },
+    'kingdoms-edge': { ground: '#5a5148', line: '#dccdb9' },
+    'ancient-basin': { ground: '#404048', line: '#c4c4d0' },
+};
+
+/** a door, a way through a wall: the one warm colour on the map */
+export const DOOR = '#f0a44b';
+/** the way between two rooms the map draws apart */
+export const LINK = '#8a94a6';

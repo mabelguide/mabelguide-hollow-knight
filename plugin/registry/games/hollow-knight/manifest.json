@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "gameId": "hollow-knight",
+  "requiresStateSchema": 2,
+  "title": "Hollow Knight",
+  "capabilities": ["map_2d", "location", "stats", "objectives"],
+  "items": {},
+  "locations": {
+    "ancient-basin": {
+      "name": "Ancient Basin"
+    },
+    "city-of-tears": {
+      "name": "City of Tears"
+    },
+    "crossroads": {
+      "name": "Forgotten Crossroads"
+    },
+    "crystal-peak": {
+      "name": "Crystal Peak"
+    },
+    "deepnest": {
+      "name": "Deepnest"
+    },
+    "dirtmouth": {
+      "name": "Dirtmouth"
+    },
+    "fog-canyon": {
+      "name": "Fog Canyon"
+    },
+    "fungal-wastes": {
+      "name": "Fungal Wastes"
+    },
+    "greenpath": {
+      "name": "Greenpath"
+    },
+    "howling-cliffs": {
+      "name": "Howling Cliffs"
+    },
+    "kingdoms-edge": {
+      "name": "Kingdom’s Edge"
+    },
+    "queens-gardens": {
+      "name": "Queen’s Gardens"
+    },
+    "resting-grounds": {
+      "name": "Resting Grounds"
+    },
+    "royal-waterways": {
+      "name": "Royal Waterways"
+    }
+  }
+}

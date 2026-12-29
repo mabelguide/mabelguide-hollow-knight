@@ -1,0 +1,239 @@
+import { GameStateSchema, MonoQuerySchema, type GameState, type MonoAnswer } from '@gameslate/sdk';
+import { describe, expect, it } from 'vitest';
+import { need } from '../unity/need.js';
+import { MOST_UNFINISHED } from '../unity/steady.js';
+import {
+    areaBits,
+    BROKEN_SET,
+    GRUBS_SET,
+    HERE_SET,
+    REACHED_SET,
+    roomBits,
+    VISITED_KNOWN,
+    VISITED_SET,
+    wallBit,
+    wallBits,
+} from './bits.js';
+import { roomKey } from './hash.js';
+import { ROOMS } from './rooms.js';
+import { FakeGame, VITALS, type FakeState } from './running.fixtures.js';
+import { QUERY } from './running.js';
+import { source } from './source.js';
+
+function start(state: Partial<FakeState> = {}) {
+    const game = new FakeGame(state);
+    const session = need(source.createSession(game.memory), 'no session');
+    const poll = (): GameState => GameStateSchema.parse(session.poll());
+    /* the first looks its classes up */
+    poll();
+    return { game, poll };
+}
+
+const HERE = 'Crossroads_01';
+const THERE = 'Crossroads_07';
+const INDOORS = 'Room_temple';
+
+it('asks the core for what a query may hold', () => {
+    expect(MonoQuerySchema.safeParse(QUERY).success).toBe(true);
+});
+
+describe('before anything can be read (HK-25)', () => {
+    it.each<[string, MonoAnswer]>([
+        ['its Mono is still starting', { kind: 'waiting', for: ['x'] }],
+        ['its Mono is one the core refuses', { kind: 'refused', reason: 'x' }],
+    ])('HK-25: nothing is claimed: %s', (_, answer) => {
+        const { memory } = Object.assign(new FakeGame(), { answer });
+        const session = need(source.createSession(memory), 'no session');
+        session.poll();
+        const now = GameStateSchema.parse(session.poll());
+        expect(now.phase).toBe('title');
+        expect(now.position).toBeNull();
+        expect(now.flagSets).toBeUndefined();
+        expect(now.counters).toBeUndefined();
+    });
+});
+
+describe('the player on the map (HK-20)', () => {
+    it('HK-20: is in their room, where the game has them, facing as they do', () => {
+        const { position, locationId, phase } = start().poll();
+        expect(locationId).toBe(roomKey(HERE));
+        expect(phase).toBe('in_stage');
+        const index = ROOMS.findIndex(r => r.scene === HERE);
+        expect(position).toEqual({ x: 21.25, y: 0, z: 7.5, roomId: index, headingDeg: 90 });
+        expect(start({ facesRight: false }).poll().position?.headingDeg).toBe(270);
+    });
+
+    it.each([
+        [5, 'paused'],
+        [7, 'cutscene'],
+    ])('HK-21: state %i is said to be %s, with the player where they are', (state, phase) => {
+        const now = start({ state }).poll();
+        expect(now.phase).toBe(phase);
+        expect(now.position).not.toBeNull();
+    });
+
+    it('stands still while they do, though the game trembles in the sixth decimal', () => {
+        const at = (x: number, y: number) => start({ at: [x, y] }).poll().position;
+        expect(at(21.299999, 7.100002)).toEqual(at(21.300003, 7.100005));
+        expect(at(21.3, 7.1)).not.toBeNull();
+    });
+
+    it('stays in the last room until the next one is entered', () => {
+        const { game, poll } = start();
+        const before = poll();
+        /* the game names the next room first, and moves the player after */
+        for (const state of [6, 2, 3]) {
+            game.enter(THERE, state);
+            expect(poll().locationId).toBe(before.locationId);
+            expect(poll().position).toEqual(before.position);
+        }
+        game.enter(THERE);
+        expect(poll().locationId).toBe(roomKey(THERE));
+    });
+
+    it('HK-22: is left where they went in while they are off the game’s map', () => {
+        const { game, poll } = start();
+        const before = poll();
+        game.enter(INDOORS);
+        const now = poll();
+        expect(now.locationId).toBe(before.locationId);
+        expect(now.position).toEqual(before.position);
+        /* one begun there is nowhere yet */
+        const begun = start({ scene: INDOORS }).poll();
+        expect(begun.position).toBeNull();
+        expect(begun.locationId).toBe('unknown');
+    });
+
+    it.each([false, null])('is nowhere with no player there (%s)', alive => {
+        expect(start({ alive }).poll().position).toBeNull();
+    });
+});
+
+describe('the menu (HK-23)', () => {
+    it.each<[string, Partial<FakeState>]>([
+        ['the menu’s own scene', { scene: 'Menu_Title' }],
+        ['the menu’s own state', { state: 1 }],
+    ])('HK-23: nothing of a save is said in %s', (_, state) => {
+        const now = start({ ...state, visited: [HERE] }).poll();
+        expect(now.phase).toBe('title');
+        expect(now.flagSets).toBeUndefined();
+        expect(now.counters).toBeUndefined();
+        expect(now.position).toBeNull();
+    });
+
+    it('forgets the last save’s rooms, whose names’ places may be used again', () => {
+        const { game, poll } = start({ visited: [THERE] });
+        expect(poll().flagSets?.[VISITED_SET]).toEqual(roomBits([HERE, THERE]));
+        game.enter('Menu_Title');
+        expect(poll().flagSets).toBeUndefined();
+        game.play({ visited: [], scene: INDOORS });
+        const now = poll();
+        expect(now.flagSets?.[VISITED_SET]).toEqual(roomBits([]));
+        expect(now.position).toBeNull();
+    });
+});
+
+describe('what the save says (HK-24)', () => {
+    it('HK-24: masks, soul and geo are the game’s own', () => {
+        expect(start({ grubs: [HERE, THERE] }).poll().counters).toMatchObject({
+            masks: VITALS.health,
+            masksMax: VITALS.maxHealth,
+            lifeblood: VITALS.healthBlue,
+            soul: VITALS.MPCharge,
+            soulMax: VITALS.maxMP,
+            soulReserve: VITALS.MPReserve,
+            geo: VITALS.geo,
+            grubs: 2,
+        });
+    });
+
+    it('the rooms been in are the save’s list and the one they are in', () => {
+        const { flagSets } = start({ visited: [THERE, INDOORS], grubs: [THERE] }).poll();
+        expect(flagSets?.[VISITED_SET]).toEqual(roomBits([HERE, THERE]));
+        expect(flagSets?.[REACHED_SET]).toEqual(areaBits([HERE]));
+        expect(flagSets?.[GRUBS_SET]).toEqual(roomBits([THERE]));
+    });
+
+    it('HK-09: says which area they are in, and whether the rooms visited are read', () => {
+        const { game, poll } = start({ visited: [THERE] });
+        expect(poll().flagSets?.[HERE_SET]).toEqual(areaBits([HERE]));
+        expect(poll().flags).toMatchObject({ [VISITED_KNOWN]: true });
+        game.enter('Menu_Title');
+        expect(poll().flags).toMatchObject({ [VISITED_KNOWN]: false });
+    });
+
+    it('the walls broken are those the save has as broken, and nothing else in a room', () => {
+        const things = [
+            { scene: HERE, id: 'Breakable Wall', isDone: true },
+            { scene: THERE, id: 'Breakable Wall', isDone: false },
+            { scene: HERE, id: 'Shiny Item', isDone: true },
+            { scene: HERE, id: 'Collapser Small', isDone: true },
+        ];
+        const broken = wallBits([wallBit(HERE, 'Breakable Wall')]);
+        expect(start({ things }).poll().flagSets?.[BROKEN_SET]).toEqual(broken);
+    });
+
+    it('a long list is read over some polls, and nothing is said of it until it is whole', () => {
+        const visited = ROOMS.slice(0, 250).map(r => r.scene);
+        const { poll } = start({ visited });
+        expect(poll().flagSets?.[VISITED_SET]).toBeUndefined();
+        expect(poll().flagSets?.[VISITED_SET]).toBeUndefined();
+        expect(poll().flagSets?.[VISITED_SET]).toEqual(roomBits([...visited, HERE]));
+    });
+});
+
+describe('a read that fails (HK-26)', () => {
+    const state: Partial<FakeState> = {
+        visited: [THERE],
+        grubs: [THERE],
+        held: { hasDash: true, gotCharm_2: true, equippedCharm_2: true, simpleKeys: 2 },
+        things: [{ scene: HERE, id: 'Breakable Wall', isDone: true }],
+    };
+    const strip = ({ provenance: _, ...rest }: GameState) => rest;
+
+    it('HK-26: keeps what was last said, whichever it is, and the next poll is whole', () => {
+        const { game, poll } = start(state);
+        const whole = strip(poll());
+        poll();
+        game.reads.length = 0;
+        poll();
+        const asked = [...new Set(game.reads)];
+        expect(asked.length).toBeGreaterThan(20);
+        const heardAgain: bigint[] = [];
+        for (const at of asked) {
+            game.unreadable = at;
+            const refreshes = game.refreshes;
+            expect(strip(poll())).toEqual(whole);
+            if (game.refreshes === refreshes) heardAgain.push(at);
+            game.unreadable = null;
+            expect(strip(poll())).toEqual(whole);
+        }
+        /* a text's first piece may run past the heap's end: it alone is asked for again, shorter */
+        expect(heardAgain).toEqual([game.sceneText]);
+    });
+
+    it('says nothing of a part that can’t be read for long, and says why', () => {
+        const { game, poll } = start(state);
+        poll();
+        game.unreadable = game.fieldAt(game.hero, 'hero', 'm_CachedPtr');
+        for (let i = 0; i <= MOST_UNFINISHED; i++) poll();
+        expect(game.said.join()).toMatch(/the player's place can't be read/);
+        expect(poll().counters?.geo).toBe(VITALS.geo);
+    });
+
+    it.each([
+        ['health', -1],
+        ['geo', 2_000_000_000],
+        ['maxHealth', 0],
+        ['nailSmithUpgrades', 5],
+        ['fireballLevel', 3],
+        ['royalCharmState', 5],
+        ['simpleKeys', -1],
+    ])('a %s of %i is a misread', (field, value) => {
+        const { game, poll } = start({ held: { gotCharm_36: true } });
+        const before = strip(poll());
+        game.hold(field, value);
+        expect(strip(poll())).toEqual(before);
+        expect(game.refreshes).toBeGreaterThan(0);
+    });
+});

@@ -1,0 +1,225 @@
+import { guard, type MapLandmark } from '@gameslate/sdk';
+import type { Point } from '../unity/scene.js';
+import { need } from '../unity/need.js';
+import { AREAS, type Area, type AreaId } from './areas.js';
+import { isGrubHome, isReached, isVisited } from './bits.js';
+import type { Box, GameMap, MapMark, MapRoom } from './game-map.js';
+import { put, takeBack, type Fit } from './frame.js';
+import { roomKey, hashOf } from './hash.js';
+import { MARK_OF, markId, markKind } from './marks.js';
+import { PIN_CATEGORIES } from './pin-categories.js';
+import { fitOf, isPocketOpen, pocketKey, type RoomPlan } from './room-drawing.js';
+import { GRUB_JAR } from './room-file.js';
+import { findRoom } from './rooms.js';
+import { STEP_PLACES, type StepMark } from './walkthrough.js';
+
+/* The pins of an area: what the game's own map marks there, and the ways to other areas. */
+
+/** A pin, and where it is on the area's paper: each room's map gives it in the room's own world. */
+export interface PaperPin {
+    readonly at: Point;
+    readonly pin: Omit<MapLandmark, 'world'>;
+}
+
+/** As the app takes a place: east, height (unused) and up the screen. */
+export const toWorld = ([x, y]: Point): MapLandmark['world'] => [x, 0, y];
+
+export const pinIn = ({ at, pin }: PaperPin, fit: Fit): MapLandmark => ({
+    ...pin,
+    world: toWorld(takeBack(fit, at)),
+});
+
+const areaOf = (id: AreaId): Area =>
+    need(
+        AREAS.find(a => a.id === id),
+        `no area ${id}`,
+    );
+
+interface Spot {
+    readonly room: MapRoom;
+    readonly seen: Seen;
+    /** on the paper */
+    readonly at: Point;
+}
+
+/** What of the drawing a pin goes with, and when that shows. */
+type Seen = Required<Pick<MapLandmark, 'cell' | 'revealWhen'>>;
+
+const inRoom = (room: MapRoom): Seen => ({
+    cell: roomKey(room.scene),
+    revealWhen: isVisited(room),
+});
+
+/** A thing in a hidden place shows with that place: its pin would give it away. */
+function seenIn(plan: RoomPlan, at: Point): Seen {
+    const n = plan.pocketAt(at);
+    return n === null
+        ? inRoom(plan.room)
+        : { cell: pocketKey(plan.room, n), revealWhen: isPocketOpen(plan, n) };
+}
+
+const apart = (a: Point, b: Point): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/** Which of the area's things each mark is of: the nearest pairs first, a thing for one mark only. */
+function thingsMarked(plans: readonly RoomPlan[], marks: readonly MapMark[], paper: Fit) {
+    const things = plans.flatMap(plan =>
+        [...plan.things, ...plan.ways].map(({ name, at }) => ({
+            name,
+            spot: { room: plan.room, seen: seenIn(plan, at), at: put(fitOf(plan, paper), at) },
+        })),
+    );
+    const pairs = marks
+        .flatMap(mark =>
+            things
+                .filter(({ name }) => name === MARK_OF[mark.kind])
+                .map(({ spot }) => ({ mark, spot, far: apart(spot.at, put(paper, mark.at)) })),
+        )
+        .sort((a, b) => a.far - b.far);
+    const found = new Map<MapMark, Spot>();
+    const taken = new Set<Spot>();
+    for (const { mark, spot } of pairs) {
+        if (found.has(mark) || taken.has(spot)) continue;
+        found.set(mark, spot);
+        taken.add(spot);
+    }
+    return found;
+}
+
+/* on the game's map: a room is about one across, and a mark is on its room or a little beside it */
+const BESIDE = 0.6;
+
+const sizeOf = ({ w, h }: Box): number => w * h;
+const inBox = ({ x, y, w, h }: Box, [px, py]: Point): Point => [
+    Math.min(Math.max(px, x), x + w),
+    Math.min(Math.max(py, y), y + h),
+];
+
+/** A mark whose thing isn't in a room of the map (it is behind a door): on the room it is beside. */
+export function spotBeside(
+    plans: ReadonlyArray<Pick<RoomPlan, 'room' | 'shown'>>,
+    { kind, at }: Pick<MapMark, 'kind' | 'at'>,
+    paper: Fit,
+): Spot {
+    const spots = plans.map(({ room, shown }) => ({ room, shown, on: inBox(room.box, at) }));
+    /* rooms lie over each other on the game's map: a mark on two is the smaller one's, which would be
+     * lost under the other's name */
+    const [nearest] = spots.sort(
+        (a, b) => apart(a.on, at) - apart(b.on, at) || sizeOf(a.room.box) - sizeOf(b.room.box),
+    );
+    guard(nearest && apart(nearest.on, at) < BESIDE, () => `${kind} is on none of the map's rooms`);
+    return {
+        room: nearest.room,
+        seen: inRoom(nearest.room),
+        at: put(paper, inBox(nearest.shown, at)),
+    };
+}
+
+const idOf = (kind: string, room: { readonly scene: string }, n: number) =>
+    `${kind}-${hashOf(`${room.scene}|${n}`).toString(36)}`;
+
+export function pinsOf(
+    plans: readonly RoomPlan[],
+    { marks, grubs }: Pick<GameMap, 'marks' | 'grubs'>,
+    paper: Fit,
+): PaperPin[] {
+    const things = thingsMarked(plans, marks, paper);
+    const met = new Map<string, number>();
+    const marked = marks.map((onMap): PaperPin => {
+        const mark = markKind(onMap.kind);
+        const { room, seen, at } = things.get(onMap) ?? spotBeside(plans, onMap, paper);
+        const same = `${onMap.kind}|${room.scene}`;
+        const before = met.get(same) ?? 0;
+        met.set(same, before + 1);
+        return {
+            at,
+            pin: {
+                id: markId(onMap.kind, room.scene, before),
+                ...mark,
+                kind: mark.category === PIN_CATEGORIES.people ? 'npc' : 'poi',
+                ...seen,
+            },
+        };
+    });
+    const caught = grubs.map(({ room, at: mark }, n): PaperPin => {
+        const { at, cell } = grubAt(plans, room.scene, paper) ?? {
+            at: put(paper, mark),
+            cell: roomKey(room.scene),
+        };
+        return {
+            at,
+            pin: {
+                id: idOf('grub', room, n),
+                label: 'Grub',
+                kind: 'poi',
+                category: PIN_CATEGORIES.grubs,
+                cell,
+                collectedBy: isGrubHome(room),
+            },
+        };
+    });
+    return [...marked, ...caught, ...exitsOf(plans, paper), ...stepPins(plans, paper)];
+}
+
+/** Where the story's steps in these rooms send the player: each is drawn only while it is Next, in a
+ * room not visited too, so nothing of it is held back but by Next itself. */
+export function stepPins(plans: readonly RoomPlan[], paper: Fit): PaperPin[] {
+    return STEP_PLACES.flatMap((step): PaperPin[] => {
+        const plan = plans.find(p => p.room.scene === step.scene);
+        /* a step of another area */
+        if (!plan) return [];
+        return [{ at: put(fitOf(plan, paper), spotIn(plan, step)), pin: goalPin(step) }];
+    });
+}
+
+const goalPin = ({ pinId, title, area }: StepMark): PaperPin['pin'] => ({
+    id: pinId,
+    label: title,
+    kind: 'poi',
+    goal: { locationId: area, pinId },
+});
+
+function spotIn({ ways, spots, room }: RoomPlan, { spot }: StepMark): Point {
+    const found = ways.find(w => w.name === spot) ?? spots.find(s => s.name === spot);
+    return need(found, () => `there is no ${spot} in ${room.scene}`).at;
+}
+
+/* a grub whose jar the room's file doesn't hold (another file brings it) stays where it is marked */
+function grubAt(plans: readonly RoomPlan[], scene: string, paper: Fit) {
+    const plan = plans.find(p => p.room.scene === scene);
+    const jar = plan?.things.find(t => t.name === GRUB_JAR);
+    if (!plan || !jar) return undefined;
+    return { at: put(fitOf(plan, paper), jar.at), cell: seenIn(plan, jar.at).cell };
+}
+
+/* two doors at the top of one well are one way: in the paper's units */
+const SAME_WAY = 80;
+
+/* one pin for each way into another area; the game has a door on both sides of a wall */
+function exitsOf(plans: readonly RoomPlan[], paper: Fit): PaperPin[] {
+    return plans.flatMap(plan =>
+        plan.ways.flatMap((way, n): PaperPin[] => {
+            const to = findRoom(way.to);
+            if (!to || to.area === plan.room.area) return [];
+            const at = put(fitOf(plan, paper), way.at);
+            const isSame = (w: RoomPlan['ways'][number]) =>
+                w.to === way.to && apart(put(fitOf(plan, paper), w.at), at) < SAME_WAY;
+            if (plan.ways.slice(0, n).some(isSame)) return [];
+            const area = areaOf(to.area);
+            return [
+                {
+                    at,
+                    pin: {
+                        id: idOf('exit', plan.room, n),
+                        label: `Way to ${area.name}`,
+                        kind: 'exit',
+                        category: PIN_CATEGORIES.exits,
+                        cell: roomKey(plan.room.scene),
+                        area: area.id,
+                        opensPlace: area.id,
+                        revealWhen: isReached(area),
+                    },
+                },
+            ];
+        }),
+    );
+}

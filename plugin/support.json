@@ -1,0 +1,247 @@
+{
+  "gameId": "hollow-knight",
+  "title": "Hollow Knight",
+  "displayName": "Hollow Knight",
+  "builds": [
+    {
+      "id": "2e9b195c70bf994e93965d18e2dd90bc",
+      "label": "Steam, Windows 1.5.12620",
+      "verification": "unit_only"
+    }
+  ],
+  "map": {
+    "status": "partial",
+    "assetSource": "local_files",
+    "geometry": "vector_surfaces",
+    "layers": "single",
+    "actors": {
+      "enemies": "none",
+      "npcs": "none",
+      "rivalsOrPlayers": "none"
+    }
+  },
+  "vitals": ["masks", "soul"],
+  "icons": "rom",
+  "reference": [],
+  "features": {
+    "map.render": {
+      "state": "no"
+    },
+    "map.outline": {
+      "state": "yes",
+      "seen": "In the app on an iPad and a phone's size, maps built from the real game, the player's place made up"
+    },
+    "map.hybrid": {
+      "state": "no"
+    },
+    "map.tilt3d": {
+      "state": "no"
+    },
+    "map.rotate": {
+      "state": "no"
+    },
+    "map.heightShading": {
+      "state": "no"
+    },
+    "map.floors": {
+      "state": "no"
+    },
+    "map.floorNames": {
+      "state": "no"
+    },
+    "map.floorsBelow": {
+      "state": "no"
+    },
+    "map.wholeMap": {
+      "state": "yes",
+      "seen": "In the app on an iPad and a phone's size, maps built from the real game, the player's place made up"
+    },
+    "map.everyArea": {
+      "state": "yes",
+      "seen": "All 14 areas, built from the real game"
+    },
+    "map.playerPosition": {
+      "state": "yes",
+      "seen": "On the real game: six rooms of two areas, walking, jumping and falling"
+    },
+    "map.playerHeading": {
+      "state": "yes",
+      "seen": "On the real game: six rooms of two areas, walking, jumping and falling"
+    },
+    "map.follow": {
+      "state": "yes",
+      "seen": "In the app on an iPad and a phone's size, maps built from the real game, the player's place made up"
+    },
+    "map.fogOfWar": {
+      "state": "yes",
+      "seen": "In the app on an iPad and a phone's size, maps built from the real game, the player's place made up"
+    },
+    "map.secretAreasHidden": {
+      "state": "yes",
+      "seen": "In the app on an iPad and a phone's size, maps built from the real game, the player's place made up"
+    },
+    "map.enemies": {
+      "state": "no"
+    },
+    "map.enemyPictures": {
+      "state": "no"
+    },
+    "map.enemyHealthBars": {
+      "state": "no"
+    },
+    "map.enemyTips": {
+      "state": "no"
+    },
+    "map.bosses": {
+      "state": "no"
+    },
+    "map.bossTips": {
+      "state": "no"
+    },
+    "map.people": {
+      "state": "no"
+    },
+    "map.rivals": {
+      "state": "no"
+    },
+    "map.items": {
+      "state": "no"
+    },
+    "map.exits": {
+      "state": "yes",
+      "seen": "In the app on an iPad and a phone's size, maps built from the real game, the player's place made up"
+    },
+    "map.stairLinks": {
+      "state": "no"
+    },
+    "map.pointsOfInterest": {
+      "state": "yes",
+      "seen": "In the app on an iPad and a phone's size, maps built from the real game, the player's place made up"
+    },
+    "map.clearsFound": {
+      "state": "yes",
+      "seen": "In the app on an iPad and a phone's size, maps built from the real game, the player's place made up"
+    },
+    "map.nextMarked": {
+      "state": "yes",
+      "seen": "On the real game: the well's step ticked and Next's ring moved on; the rest in the app, with the save made up"
+    },
+    "map.routes": {
+      "state": "no"
+    },
+    "map.notes": {
+      "state": "yes"
+    },
+    "items.carried": {
+      "state": "yes",
+      "seen": "On the real game: a save filled in by hand, the page beside the game's own inventory"
+    },
+    "items.equipment": {
+      "state": "yes",
+      "seen": "On the real game: a save filled in by hand, the page beside the game's own charms page"
+    },
+    "items.counts": {
+      "state": "yes",
+      "seen": "On the real game: geo picked up, and the numbers of keys, eggs and relics beside the game's own"
+    },
+    "items.vitals": {
+      "state": "yes",
+      "seen": "On the real game: masks lost and soul gained in a fight"
+    },
+    "items.level": {
+      "state": "no"
+    },
+    "items.gamePictures": {
+      "state": "yes",
+      "seen": "In the app on an iPad and a phone's size, built from the real game, each picture checked against its name; what is held was made up"
+    },
+    "items.details": {
+      "state": "no"
+    },
+    "items.whereToFind": {
+      "state": "no"
+    },
+    "items.showOnMap": {
+      "state": "no"
+    },
+    "missions.main": {
+      "state": "yes",
+      "seen": "On the real game: the well's step ticked and Next's ring moved on; the rest in the app, with the save made up"
+    },
+    "missions.walkthrough": {
+      "state": "yes",
+      "seen": "On the real game: the well's step ticked and Next's ring moved on; the rest in the app, with the save made up"
+    },
+    "missions.side": {
+      "state": "yes",
+      "seen": "In the app on an iPad and a phone's size, maps built from the real game, the save made up"
+    },
+    "missions.optionalBosses": {
+      "state": "no"
+    },
+    "missions.requirements": {
+      "state": "no"
+    },
+    "missions.collectibles": {
+      "state": "no"
+    },
+    "missions.showOnMap": {
+      "state": "yes",
+      "seen": "In the app on an iPad and a phone's size, maps built from the real game, the save made up"
+    },
+    "missions.timeline": {
+      "state": "no"
+    },
+    "ref.controls": {
+      "state": "no"
+    },
+    "ref.controllerPicture": {
+      "state": "no"
+    },
+    "ref.onScreen": {
+      "state": "no"
+    },
+    "ref.howToPlay": {
+      "state": "no"
+    },
+    "ref.moves": {
+      "state": "no"
+    },
+    "ref.moveButtons": {
+      "state": "no"
+    },
+    "ref.enemies": {
+      "state": "no"
+    },
+    "ref.enemyPictures": {
+      "state": "no"
+    },
+    "ref.enemyWeaknesses": {
+      "state": "no"
+    },
+    "ref.enemyFilters": {
+      "state": "no"
+    },
+    "ref.storySoFar": {
+      "state": "no"
+    },
+    "ref.backstory": {
+      "state": "no"
+    },
+    "ref.people": {
+      "state": "no"
+    },
+    "ref.fillsInAsYouPlay": {
+      "state": "no"
+    },
+    "chat.knowsYourGame": {
+      "state": "no"
+    },
+    "chat.suggestions": {
+      "state": "no"
+    },
+    "chat.hints": {
+      "state": "no"
+    }
+  }
+}
