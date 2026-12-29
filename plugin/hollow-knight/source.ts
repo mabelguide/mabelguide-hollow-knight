@@ -1,6 +1,6 @@
 import type { GamePhase, GameState, Position3D } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
-import { finished, Steady } from '../unity/steady.js';
+import { finished, Steady, type Look } from '../unity/steady.js';
 import {
     areaBits,
     BROKEN_SET,
@@ -59,6 +59,12 @@ interface OnMap {
     readonly position: Position3D | null;
 }
 
+/** The game itself, and the save open in it. */
+interface Running {
+    readonly game: RunningGame;
+    readonly session: Steady<Session>;
+}
+
 /* A player who stands still trembles in the sixth decimal, and each change is sent to every page. */
 const STEPS_A_UNIT = 100;
 const steady = (n: number): number => Math.round(n * STEPS_A_UNIT) / STEPS_A_UNIT;
@@ -69,6 +75,8 @@ const positionIn = ({ index }: RoomRow, { at, facesRight }: Player): Position3D 
 };
 
 function reader(memory: GameMemory): () => Omit<GameState, 'provenance'> {
+    let running: Running | null = null;
+    /* of the save that is open, and of no other: what a part last said goes with its save */
     let parts: ReturnType<typeof partsOf> | null = null;
     let seen: OnMap | null = null;
 
@@ -85,26 +93,30 @@ function reader(memory: GameMemory): () => Omit<GameState, 'provenance'> {
     };
 
     return () => {
-        if (!parts) {
+        if (!running) {
             const classes = memory.mono?.find(QUERY);
             if (classes?.kind !== 'found') return NOTHING_READ;
-            parts = partsOf(memory, new RunningGame(memory, classes));
+            const game = new RunningGame(memory, classes);
+            running = { game, session: new Steady('the game', memory, () => game.session()) };
             /* the lookup was this poll's work */
             return NOTHING_READ;
         }
-        const session = parts.open();
+        const session = running.session.read();
         if (!session) {
             seen = null;
+            parts = null;
+            running.game.forget();
             return NOTHING_READ;
         }
-        const here = follow(parts.place.read());
-        const vitals = parts.vitals.read();
-        const visited = parts.visited.read();
-        const grubs = parts.grubs.read();
-        const walls = parts.walls.read();
-        const bag = parts.bag.read();
-        const charms = parts.charms.read();
-        const story = parts.story.read();
+        parts ??= partsOf(memory, running.game);
+        const here = follow(parts.place.read(session));
+        const vitals = parts.vitals.read(session);
+        const visited = parts.visited.read(session);
+        const grubs = parts.grubs.read(session);
+        const walls = parts.walls.read(session);
+        const bag = parts.bag.read(session);
+        const charms = parts.charms.read(session);
+        const story = parts.story.read(session);
         /* a list without its charms would say there are none */
         const held = bag && charms && [...bag.inventory, ...charms.inventory];
         /* the game writes a room down once the player is in it */
@@ -140,12 +152,9 @@ function reader(memory: GameMemory): () => Omit<GameState, 'provenance'> {
 
 /* Each part apart, so that one that can't be read leaves the others; all of them anew for each save. */
 function partsOf(memory: GameMemory, game: RunningGame) {
-    let now: Session | null = null;
-    const session = new Steady('the game', memory, () => game.session());
-    const inSave = <T>(what: string, look: (open: Session) => ReturnType<Steady<T>['look']>) =>
-        new Steady<T>(what, memory, () => (now ? look(now) : finished<T>(null)));
+    const inSave = <T>(what: string, look: (open: Session) => Look<T>) =>
+        new Steady<T, Session>(what, memory, look);
     return {
-        open: () => (now = session.read()),
         place: inSave("the player's place", s => finished(game.place(s))),
         vitals: inSave("the player's masks, soul and grubs", s => finished(game.vitals(s))),
         visited: inSave('the rooms visited', s => game.scenes(s, 'scenesVisited')),

@@ -21,7 +21,7 @@ export const unfinished = <T>(value: T | null): Look<T> => ({ value, isFinished:
  * it last said, the game having moved underneath. When that goes on, it says nothing, and the
  * plugin's log says why. What moves about (`isMoving`) isn't kept: where it was is no longer true.
  */
-export class Steady<T> {
+export class Steady<T, Asked = void> {
     private last: T | null = null;
     /* polls since the first failure after the last finished look; 0 with none */
     private polls = 0;
@@ -30,13 +30,13 @@ export class Steady<T> {
     constructor(
         private readonly what: string,
         private readonly memory: Pick<GameMemory, 'log' | 'refreshMappings'>,
-        private readonly look: () => Look<T>,
+        private readonly look: (asked: Asked) => Look<T>,
         private readonly isMoving = false,
     ) {}
 
-    read(): T | null {
+    read(asked: Asked): T | null {
         try {
-            const { value, isFinished } = this.look();
+            const { value, isFinished } = this.look(asked);
             /* once given up on, only a finished look is believed */
             if (isFinished || this.polls < MOST_UNFINISHED) this.last = value;
             if (isFinished) this.polls = 0;

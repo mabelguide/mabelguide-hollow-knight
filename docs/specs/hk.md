@@ -65,6 +65,7 @@ Done when: walking, being hit, picking up geo and going through a door each show
   claimed.
 - **HK-26** One read that fails changes nothing on the page; a part that fails for five seconds is left
   out, and the plugin's log says which.
+- **HK-28** With another save opened, nothing of the last one is said, whichever read fails first.
 
 ## What is held
 

@@ -134,6 +134,74 @@ describe('the menu (HK-23)', () => {
     });
 });
 
+describe('another save opened (HK-28)', () => {
+    /* nothing in them alike, so that a word of the first shows */
+    const FIRST: Partial<FakeState> = {
+        visited: [THERE],
+        grubs: [THERE, THERE],
+        held: { hasDash: true, gotCharm_2: true, equippedCharm_2: true, simpleKeys: 2 },
+        things: [{ scene: HERE, id: 'Breakable Wall', isDone: true }],
+    };
+    const SECOND: Partial<FakeState> = {
+        scene: 'Mines_02',
+        at: [5, 6],
+        visited: ['Mines_03'],
+        grubs: ['Mines_04'],
+        held: {
+            health: 4,
+            maxHealth: 5,
+            healthBlue: 1,
+            MPCharge: 11,
+            maxMP: 98,
+            MPReserve: 22,
+            MPReserveMax: 44,
+            geo: 7,
+            hasWalljump: true,
+            gotCharm_3: true,
+            charmSlots: 4,
+            ore: 1,
+        },
+        things: [{ scene: 'Mines_02', id: 'Breakable Wall', isDone: true }],
+    };
+
+    /* the first poll of the second save with one address unreadable, and the one after it */
+    function switched(unreadable: bigint | null) {
+        const { game, poll } = start(FIRST);
+        const before = poll();
+        game.enter('Menu_Title');
+        poll();
+        game.play(SECOND);
+        game.reads.length = 0;
+        game.unreadable = unreadable;
+        const now = poll();
+        const asked = [...new Set(game.reads)];
+        game.unreadable = null;
+        return { before, now, asked, next: poll() };
+    }
+    const said = ({ provenance: _, counters, flagSets, flags, ...rest }: GameState) =>
+        Object.entries({ ...counters, ...flagSets, ...flags, ...rest }).map(([what, value]) =>
+            JSON.stringify([what, value]),
+        );
+
+    it('HK-28: whichever read fails first, nothing of the last save is said', () => {
+        const { before, now: whole, asked } = switched(null);
+        const ofLast = said(before).filter(fact => !said(whole).includes(fact));
+        for (const what of ['geo', 'visited', 'story', 'broken', 'worn', 'grubs', 'inventory'])
+            expect(ofLast.join()).toContain(`["${what}",`);
+        expect(asked.length).toBeGreaterThan(20);
+        const told = asked.filter(at => {
+            const facts = said(switched(at).now);
+            return ofLast.some(fact => facts.includes(fact));
+        });
+        expect(told).toEqual([]);
+    });
+
+    it('HK-28: and the poll after says all of it', () => {
+        const { now: whole, asked } = switched(null);
+        for (const at of asked) expect(said(switched(at).next)).toEqual(said(whole));
+    });
+});
+
 describe('what the save says (HK-24)', () => {
     it('HK-24: masks, soul and geo are the game’s own', () => {
         expect(start({ grubs: [HERE, THERE, THERE] }).poll().counters).toMatchObject({

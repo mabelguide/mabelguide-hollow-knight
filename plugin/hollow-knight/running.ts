@@ -168,7 +168,7 @@ export class RunningGame {
         const game = this.objects.objectAt(this.game);
         const save =
             game === NO_OBJECT ? NO_OBJECT : this.objects.followOne(game, 'game', 'playerData');
-        if (save === NO_OBJECT) return this.closed();
+        if (save === NO_OBJECT) return finished<Session>(null);
         const [read] = this.objects.each([game], 'game', 'gameState', 4);
         const state = read?.readInt32LE() ?? -1;
         if (state < 0 || state > STATES) throw new Unread(`a game in state ${state}`);
@@ -176,14 +176,14 @@ export class RunningGame {
             [this.objects.followOne(game, 'game', 'sceneName')],
             NAME_CHARS,
         );
-        if (NO_SAVE.includes(state) || !scene || scene === MENU_SCENE) return this.closed();
+        if (NO_SAVE.includes(state) || !scene || scene === MENU_SCENE)
+            return finished<Session>(null);
         return finished({ state, scene, game, save });
     }
 
-    /* the next save is another player's, and its names may take the places of this one's */
-    private closed(): Look<Session> {
+    /** The next save is another player's, and its names may take the places of this one's. */
+    forget(): void {
         for (const kept of [...Object.values(this.names), this.things]) kept.clear();
-        return finished<Session>(null);
     }
 
     /** Null on the way from one room to the next. */
