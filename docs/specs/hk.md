@@ -41,7 +41,7 @@ Done when: on a new save the Map shows the first room and nothing else of the wo
 - **HK-10** A room is hidden until the save says the player has been in it. The game's other list, of
   rooms mapped, isn't empty on a new save and is never read.
 - **HK-11** A place behind a wall or a floor to break is hidden until the save has that wall broken,
-  even in a room visited.
+  even in a room visited. What a record is of is asked again when the game puts another in its place in memory.
 - **HK-12** No room's file name reaches the page: some name what is in them.
 - **HK-13** An area's name shows, on the Whole map and at a way into it, once a room of it was visited.
   King's Pass, where a save begins, goes by its own name, which the game prints there, and Dirtmouth's

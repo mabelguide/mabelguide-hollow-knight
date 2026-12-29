@@ -155,7 +155,12 @@ export class FakeMemory {
         const length = OBJECTS.stringChars + value.length * 2;
         const at = this.alloc(isLast ? length : length + AFTER_TEXT.length);
         if (!isLast) this.put(at + BigInt(length), AFTER_TEXT);
-        this.write(at + BigInt(OBJECTS.stringLength), value.length);
+        this.rewriteText(at, value);
+        return at;
+    }
+    /** Another text where one was, no longer than it: the game freed that one and used its place. */
+    rewriteText(at: bigint, value: string): void {
+        this.setLength(at, value.length);
         [...value].forEach((c, i) => {
             const code = c.charCodeAt(0);
             this.put(
@@ -163,7 +168,6 @@ export class FakeMemory {
                 Uint8Array.of(code & 0xff, code >> 8),
             );
         });
-        return at;
     }
     setLength(text: bigint, length: number): void {
         this.write(text + BigInt(OBJECTS.stringLength), length);

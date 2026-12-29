@@ -174,6 +174,52 @@ describe('what the save says (HK-24)', () => {
         expect(start({ things }).poll().flagSets?.[BROKEN_SET]).toEqual(broken);
     });
 
+    describe('a place in memory the game uses again', () => {
+        const shiny = { scene: HERE, id: 'Shiny Item', isDone: true };
+        const none = wallBits([]);
+
+        it('HK-11: a wall broken shows where another thing’s record was', () => {
+            const { game, poll } = start({ things: [shiny] });
+            expect(poll().flagSets?.[BROKEN_SET]).toEqual(none);
+            const [record] = game.things;
+            game.set(need(record, 'no record'), 'thing', 'id', game.text('Breakable Wall'));
+            const broken = wallBits([wallBit(HERE, 'Breakable Wall')]);
+            expect(poll().flagSets?.[BROKEN_SET]).toEqual(broken);
+        });
+
+        it('HK-11: and where its name was too, once the record has been off the list', () => {
+            const { game, poll } = start();
+            const id = game.text(shiny.id);
+            const record = game.object('thing', {
+                id,
+                sceneName: game.text(HERE),
+                activated: true,
+            });
+            game.record([record]);
+            expect(poll().flagSets?.[BROKEN_SET]).toEqual(none);
+            game.record([]);
+            poll();
+            game.rewriteText(id, 'Break Wall');
+            game.record([record]);
+            const broken = wallBits([wallBit(HERE, 'Break Wall')]);
+            expect(poll().flagSets?.[BROKEN_SET]).toEqual(broken);
+        });
+
+        it('HK-10: a room visited goes by the name that is there now', () => {
+            const { game, poll } = start();
+            const name = game.text(THERE);
+            const visited = (...names: bigint[]) =>
+                game.set(game.save, 'save', 'scenesVisited', game.list(names));
+            visited(name);
+            expect(poll().flagSets?.[VISITED_SET]).toEqual(roomBits([HERE, THERE]));
+            visited();
+            poll();
+            game.rewriteText(name, 'Mines_01');
+            visited(name);
+            expect(poll().flagSets?.[VISITED_SET]).toEqual(roomBits([HERE, 'Mines_01']));
+        });
+    });
+
     it('a long list is read over some polls, and nothing is said of it until it is whole', () => {
         const visited = ROOMS.slice(0, 250).map(r => r.scene);
         const { poll } = start({ visited });

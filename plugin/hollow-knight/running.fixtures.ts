@@ -57,6 +57,8 @@ export class FakeGame extends FakeMemory {
     game = 0n;
     hero = 0n;
     save = 0n;
+    /** the save's record of each of the rooms' things, in order */
+    things: readonly bigint[] = [];
     /** the name of the room they are in */
     sceneText = 0n;
 
@@ -106,13 +108,18 @@ export class FakeGame extends FakeMemory {
             playerData: this.save,
         });
         this.setStatic('game', '_instance', this.game);
-        const things = now.things.map(({ scene, id, isDone }) =>
+        this.things = now.things.map(({ scene, id, isDone }) =>
             this.object('thing', {
                 id: this.text(id),
                 sceneName: this.text(scene),
                 activated: isDone,
             }),
         );
+        this.record(this.things);
+    }
+
+    /** The records the save has now. */
+    record(things: readonly bigint[]): void {
         const rooms = this.object('rooms', { persistentBoolItems: this.list(things) });
         this.setStatic('rooms', '_instance', rooms);
     }

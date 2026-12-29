@@ -132,14 +132,30 @@ export interface Session {
     readonly save: bigint;
 }
 
+/* a thing's record: where its two names are, and its bit if it is a wall */
+interface Thing {
+    readonly id: bigint;
+    readonly scene: bigint;
+    readonly wall: number | null;
+}
+
+function keepOnly(kept: Map<bigint, unknown>, places: readonly bigint[]): void {
+    const now = new Set(places);
+    for (const at of kept.keys()) if (!now.has(at)) kept.delete(at);
+}
+
 export class RunningGame {
     private readonly objects: Objects;
     private readonly game: bigint;
     private readonly rooms: bigint;
-    /* names already read, by where they are: the game keeps each for as long as the save is open */
-    private readonly names = new Map<bigint, string>();
-    /* a wall's bit, null for anything else, by where its record is */
-    private readonly things = new Map<bigint, number | null>();
+    /* names already read, by where they are, for as long as they are on their list: the game may put
+     * something else there after */
+    private readonly names = {
+        scenesVisited: new Map<bigint, string>(),
+        scenesGrubRescued: new Map<bigint, string>(),
+    };
+    /* the things done, by where their records are, as long */
+    private readonly things = new Map<bigint, Thing>();
 
     constructor(memory: GameMemory, classes: MonoFound) {
         this.objects = new Objects(memory, classes);
@@ -166,8 +182,7 @@ export class RunningGame {
 
     /* the next save is another player's, and its names may take the places of this one's */
     private closed(): Look<Session> {
-        this.names.clear();
-        this.things.clear();
+        for (const kept of [...Object.values(this.names), this.things]) kept.clear();
         return finished<Session>(null);
     }
 
@@ -258,17 +273,19 @@ export class RunningGame {
         if (list === NO_OBJECT) throw new Unread(`no ${field}`);
         const { items, count } = this.objects.held(list, MOST_SCENES);
         const places = this.objects.array(items, count).filter(at => at !== NO_OBJECT);
-        const fresh = places.filter(at => !this.names.has(at));
+        const names = this.names[field];
+        keepOnly(names, places);
+        const fresh = places.filter(at => !names.has(at));
         const now = fresh.slice(0, NAMES_A_POLL);
         const read = this.objects.texts(now, NAME_CHARS);
         now.forEach((at, i) => {
             const name = read[i];
             if (name === null || name === undefined)
                 throw new Unread(`a room of no name in ${field}`);
-            this.names.set(at, name);
+            names.set(at, name);
         });
         if (fresh.length > now.length) return unfinished<readonly string[]>(null);
-        return finished(places.flatMap(at => this.names.get(at) ?? []));
+        return finished(places.flatMap(at => names.get(at) ?? []));
     }
 
     /** The walls broken, as bits. The game writes them down when the player leaves the room. */
@@ -282,22 +299,30 @@ export class RunningGame {
         const { at, read } = this.objects.parts(things, 'thing', THING_PARTS);
         const done = things.flatMap((thing, i) => {
             const bytes = read[i];
-            return bytes?.readUInt8(at('activated')) === 1 ? [{ thing, bytes }] : [];
+            if (bytes?.readUInt8(at('activated')) !== 1) return [];
+            const id = bytes.readBigUInt64LE(at('id'));
+            return [{ thing, id, scene: bytes.readBigUInt64LE(at('sceneName')) }];
         });
-        const fresh = done.filter(({ thing }) => !this.things.has(thing));
+        keepOnly(
+            this.things,
+            done.map(d => d.thing),
+        );
+        /* one with another name is another thing, in the place of the last */
+        const fresh = done.filter(({ thing, id, scene }) => {
+            const known = this.things.get(thing);
+            return known?.id !== id || known.scene !== scene;
+        });
         const now = fresh.slice(0, NAMES_A_POLL);
-        const part = (field: 'id' | 'sceneName') =>
-            this.objects.texts(
-                now.map(({ bytes }) => bytes.readBigUInt64LE(at(field))),
-                NAME_CHARS,
-            );
-        const [ids, scenes] = [part('id'), part('sceneName')];
-        now.forEach(({ thing }, i) => {
-            const [id, scene] = [ids[i], scenes[i]];
-            this.things.set(thing, id && scene && isWall(id) ? wallBit(scene, id) : null);
+        const [ids, scenes] = [now.map(n => n.id), now.map(n => n.scene)].map(texts =>
+            this.objects.texts(texts, NAME_CHARS),
+        );
+        now.forEach(({ thing, id, scene }, i) => {
+            const [name, room] = [ids?.[i], scenes?.[i]];
+            const wall = name && room && isWall(name) ? wallBit(room, name) : null;
+            this.things.set(thing, { id, scene, wall });
         });
         if (fresh.length > now.length) return unfinished<readonly number[]>(null);
-        return finished(done.flatMap(({ thing }) => this.things.get(thing) ?? []));
+        return finished(done.flatMap(({ thing }) => this.things.get(thing)?.wall ?? []));
     }
 }
 
