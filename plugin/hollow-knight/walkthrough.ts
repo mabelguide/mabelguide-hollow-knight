@@ -86,7 +86,7 @@ const CHAPTERS: readonly Chapter[] = [
             },
             {
                 id: 'greenpath',
-                title: 'Head west into Greenpath',
+                title: 'Open the road west',
                 text: 'The last room to the west is blocked by a shell with something alive in it. Bring soul enough for a few casts: when the shell opens is the moment for them.',
                 over: ['inGreenpath'],
                 area: 'crossroads',
@@ -95,7 +95,7 @@ const CHAPTERS: readonly Chapter[] = [
             },
             {
                 id: 'cloak',
-                title: 'Catch up with the stranger in Greenpath',
+                title: 'Catch up with the stranger in the green',
                 text: 'Someone here keeps running ahead of you, to the west and higher up. Where she stops, you have to win a fight; the cloak on the body beside you is your dash.',
                 over: ['hasDash'],
                 area: 'greenpath',
@@ -110,8 +110,8 @@ const CHAPTERS: readonly Chapter[] = [
         steps: [
             {
                 id: 'fog',
-                title: 'Go down from Greenpath, through the fog',
-                text: 'The drop at Greenpath’s south-eastern corner lands you in Fog Canyon. One of its eastern doors is Queen’s Station, and the mushrooms begin on the station’s other side.',
+                title: 'Go down through the fog',
+                text: 'The drop at the south-eastern corner of the green country lands you in thick fog. Go out of it by the stag station to the east: the mushrooms begin on the station’s other side.',
                 over: ['inFungalWastes'],
                 area: 'greenpath',
                 scene: 'Fungus1_11',
@@ -120,7 +120,7 @@ const CHAPTERS: readonly Chapter[] = [
             {
                 id: 'claw',
                 title: 'Search the Mantis Village',
-                text: 'The village is at the bottom of the Fungal Wastes, and what you want is in its western half: a claw that holds you to walls. The lords’ challenge can wait.',
+                text: 'The village is at the bottom of the mushroom country, and what you want is in its western half: a claw that holds you to walls. The lords’ challenge can wait.',
                 over: ['hasWalljump'],
                 area: 'fungal-wastes',
                 scene: 'Fungus2_14',
@@ -135,7 +135,7 @@ const CHAPTERS: readonly Chapter[] = [
             {
                 id: 'gate',
                 title: 'Open the city’s western gate',
-                text: 'It is at the eastern edge of the Wastes, up where only the claw takes you. The stone knight there has a hollow the size of your City Crest.',
+                text: 'It is at the eastern edge of the mushroom country, up where only the claw takes you. The stone knight there has a hollow the size of your City Crest.',
                 over: ['inCity'],
                 area: 'fungal-wastes',
                 scene: 'Fungus2_21',
@@ -158,8 +158,8 @@ const CHAPTERS: readonly Chapter[] = [
         steps: [
             {
                 id: 'mines',
-                title: 'Break into Crystal Peak',
-                text: 'Your dive makes a door of any cracked floor, and Crystal Peak has one for a roof. It is over the old mine, at the eastern edge of the Crossroads.',
+                title: 'Break into the mountain',
+                text: 'Your dive makes a door of any cracked floor, and the mountain has one for a roof. It is over the old mine, at the eastern edge of the Crossroads.',
                 over: ['inCrystalPeak', 'hasSuperDash'],
                 area: 'crossroads',
                 scene: 'Crossroads_45',
@@ -167,8 +167,8 @@ const CHAPTERS: readonly Chapter[] = [
             },
             {
                 id: 'heart',
-                title: 'Cross Crystal Peak to its eastern end',
-                text: 'The eastern side of Crystal Peak is all machinery and spikes, so set out with full masks. The great figure slumped at the end of it still has its heart: with that you fly straight across a whole room.',
+                title: 'Cross the mines to their eastern end',
+                text: 'The eastern side of the mines is all machinery and spikes, so set out with full masks. The great figure slumped at the end of it still has its heart: with that you fly straight across a whole room.',
                 over: ['hasSuperDash'],
                 area: 'crystal-peak',
                 scene: 'Mines_31',
@@ -182,7 +182,7 @@ const CHAPTERS: readonly Chapter[] = [
         steps: [
             {
                 id: 'chasm',
-                title: 'Drop down the chasm under Crystal Peak',
+                title: 'Drop down the chasm under the mines',
                 text: 'The mines have a hole in their lowest floor, in the eastern corner. It is a long way down and does no harm: you land among the graves.',
                 over: ['inRestingGrounds', 'hasDreamNail'],
                 area: 'crystal-peak',
@@ -207,7 +207,7 @@ const CHAPTERS: readonly Chapter[] = [
             {
                 id: 'shaft',
                 title: 'Drop down the broken lift shaft',
-                text: 'The Resting Grounds have a lift of their own, down to the city’s eastern half. At street level, west of King’s Station, is another that gave way long ago: its empty shaft is your road to the Royal Waterways.',
+                text: 'The graves have a lift of their own, down to the city’s eastern half. At street level, west of King’s Station, is another that gave way long ago: its empty shaft is your road to the pipes under the streets.',
                 over: ['inWaterways', 'hasAcidArmour', 'monomonDefeated'],
                 area: 'city-of-tears',
                 scene: 'Ruins2_04',
@@ -215,8 +215,8 @@ const CHAPTERS: readonly Chapter[] = [
             },
             {
                 id: 'crank',
-                title: 'Turn the great crank in the Waterways',
-                text: 'Acid bars the way to the grove until this crank is turned. It is in the west of the Waterways, behind a hall whose owner won’t let you by. The tunnels to it leave the shaft westward, well below the streets.',
+                title: 'Turn the great crank among the pipes',
+                text: 'Acid bars the way to the grove until this crank is turned. It is on their western side, behind a hall whose owner won’t let you by. The tunnels to it leave the shaft westward, well below the streets.',
                 over: ['waterwaysAcidDrained', 'hasAcidArmour', 'monomonDefeated'],
                 area: 'royal-waterways',
                 scene: 'Waterways_05',
@@ -224,7 +224,7 @@ const CHAPTERS: readonly Chapter[] = [
             },
             {
                 id: 'grove',
-                title: 'Fly across to the grove in the Waterways',
+                title: 'Fly across to the grove',
                 text: 'East of the shaft the last tunnel is spikes on every side: take it in one flight and touch nothing. The grove is behind it, and after what waits there acid is only water to you.',
                 over: ['hasAcidArmour', 'monomonDefeated'],
                 area: 'royal-waterways',
@@ -240,7 +240,7 @@ const CHAPTERS: readonly Chapter[] = [
             {
                 id: 'bridge',
                 title: 'Go down where the bridge fell in',
-                text: 'The empty shaft goes deeper than the pipes. A ruined bridge runs west from its floor, and where that ends you fall into the Ancient Basin.',
+                text: 'The empty shaft goes deeper than the pipes. A ruined bridge runs west from its floor, and where that ends you fall to the lowest caves of all.',
                 over: ['inBasin', 'hasDoubleJump', 'lurienDefeated'],
                 area: 'royal-waterways',
                 scene: 'Abyss_02',
@@ -248,8 +248,8 @@ const CHAPTERS: readonly Chapter[] = [
             },
             {
                 id: 'wings',
-                title: 'Cross the Ancient Basin to its western end',
-                text: 'A gap wider than any jump cuts the Basin in two, and only the crystal heart carries you over it. One more fight, and at the far west of that side are the wings: with them you can jump off thin air.',
+                title: 'Cross the lowest caves to their western end',
+                text: 'A gap wider than any jump cuts these caves in two, and only the crystal heart carries you over it. One more fight, and at the far west of that side are the wings: with them you can jump off thin air.',
                 over: ['hasDoubleJump', 'lurienDefeated'],
                 area: 'ancient-basin',
                 scene: 'Abyss_21',
@@ -273,7 +273,7 @@ const CHAPTERS: readonly Chapter[] = [
             {
                 id: 'archives',
                 title: 'Swim to the Teacher’s Archives',
-                text: 'The Teacher sleeps in a house that stands in Fog Canyon’s acid, and now you can swim there. Start from Leg Eater’s cave in the Fungal Wastes: the pool behind it leads the right way. She is at the bottom of the house, below a fight. Use the dream nail on her.',
+                text: 'The Teacher sleeps in a house that stands in Fog Canyon’s acid, and now you can swim there. Start from Leg Eater’s cave, up among the mushrooms: the pool behind it leads the right way. She is at the bottom of the house, below a fight. Use the dream nail on her.',
                 over: ['monomonDefeated'],
                 area: 'fog-canyon',
                 scene: 'Fungus3_47',
@@ -282,7 +282,7 @@ const CHAPTERS: readonly Chapter[] = [
             {
                 id: 'den',
                 title: 'Find the Beast’s Den',
-                text: 'The Beast sleeps in a village of webs, at the far western end of Deepnest. The Fungal Core, at the foot of the Fungal Wastes, has one way down to it. Much of Deepnest has no light, so the Lumafly Lantern sold in Dirtmouth is well worth its price. Use the dream nail on her.',
+                text: 'The Beast sleeps in a village of webs, at the far western end of Deepnest. The Fungal Core, at the foot of the mushroom country, has one way down to it. Much of Deepnest has no light, so the Lumafly Lantern sold in Dirtmouth is well worth its price. Use the dream nail on her.',
                 over: ['hegemolDefeated'],
                 area: 'deepnest',
                 scene: 'Deepnest_10',

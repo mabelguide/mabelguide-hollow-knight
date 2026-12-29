@@ -76,7 +76,7 @@ Until the pictures are built each thing is its name. The AI is told all of it.
 - **Steps tick themselves** from your save, in whatever order you do them. The three seals can be broken in
   any order.
 - **What is ahead** is kept back, by the spoiler level: at first only the next step has words. No step names a
-  boss.
+  boss, and one that is over because you went another way names no area you haven't come to.
 - **Along the way**: the grubs you have sent home, the nail's upgrades, and the stag stations, each once you have
   seen its place.
 

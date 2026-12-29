@@ -10,7 +10,7 @@ import {
 } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { need } from '../unity/need.js';
-import { AREAS } from './areas.js';
+import { AREAS, type AreaId } from './areas.js';
 import { pack } from './pack.js';
 import { FakeGame, NEW_SAVE } from './running.fixtures.js';
 import type { Value } from '../unity/memory.fixtures.js';
@@ -152,6 +152,7 @@ function follow(game: Play): string[] {
 
 const IDS = STEPS.map(s => s.id);
 const SEALS = ['spire', 'archives', 'den'];
+const SEAL_FACTS: readonly StoryFact[] = ['lurienDefeated', 'monomonDefeated', 'hegemolDefeated'];
 
 describe('the main story (HK-36)', () => {
     it('is a sound list, and every step says what it takes', () => {
@@ -351,5 +352,68 @@ describe('where a step sends the player (HK-39)', () => {
             game.do(id);
         }
         expect(ahead()).toEqual(SEALS);
+    });
+});
+
+/* where a player who has each of these has been, at the least */
+const HAS_SEEN: Readonly<Partial<Record<StoryFact, readonly AreaId[]>>> = {
+    openedCityGate: ['fungal-wastes', 'city-of-tears'],
+    inCity: ['city-of-tears'],
+    inGreenpath: ['greenpath'],
+    hasDash: ['greenpath'],
+    inFungalWastes: ['fungal-wastes'],
+    hasWalljump: ['fungal-wastes'],
+    hasDive: ['city-of-tears'],
+    inCrystalPeak: ['crystal-peak'],
+    hasSuperDash: ['crystal-peak'],
+    inRestingGrounds: ['resting-grounds'],
+    hasDreamNail: ['resting-grounds'],
+    inWaterways: ['royal-waterways'],
+    waterwaysAcidDrained: ['royal-waterways'],
+    hasAcidArmour: ['royal-waterways'],
+    inBasin: ['ancient-basin'],
+    hasDoubleJump: ['ancient-basin'],
+    lurienDefeated: ['city-of-tears', 'resting-grounds'],
+    monomonDefeated: ['fog-canyon', 'resting-grounds'],
+    hegemolDefeated: ['deepnest', 'resting-grounds'],
+};
+const FROM_THE_START: readonly AreaId[] = ['dirtmouth', 'crossroads'];
+/* the memorial names where each sleeper is, so their steps may too */
+const TOLD: Readonly<Record<string, AreaId>> = {
+    spire: 'city-of-tears',
+    archives: 'fog-canyon',
+    den: 'deepnest',
+};
+
+describe('a step over by another way (HK-43)', () => {
+    /* "Royal Waterways" is given away by "the Waterways" too */
+    const namedIn = (text: string): AreaId[] =>
+        AREAS.filter(({ name }) => {
+            const short = name.split(' ').at(-1) ?? name;
+            return new RegExp(`\\b${short}\\b`).test(text);
+        }).map(a => a.id);
+
+    it.each([
+        ...Object.entries(HAS_SEEN).map(([fact, seen]) => [fact, [fact], seen] as const),
+        [
+            'all three seals',
+            SEAL_FACTS,
+            ['city-of-tears', 'fog-canyon', 'deepnest', 'resting-grounds'] as const,
+        ] as const,
+    ])('HK-43: with %s, no step that is over names an area not come to', (_, facts, seen) => {
+        const now: GameState = {
+            ...play().state(),
+            flagSets: { [STORY_SET]: storyBits(facts as readonly StoryFact[], []) },
+        };
+        const ctx = createEvaluationContext(pack.catalogue, now);
+        const over = STEPS.filter(s => getStepStatus(s, now, ctx) === 'done');
+        expect(over).not.toEqual([]);
+        const known = (id: string) => [...FROM_THE_START, ...seen, ...(TOLD[id] ? [TOLD[id]] : [])];
+        const told = over.flatMap(({ id, title, text }) =>
+            namedIn(`${title} ${text}`)
+                .filter(area => !known(id).includes(area))
+                .map(area => `${id}: ${area}`),
+        );
+        expect(told).toEqual([]);
     });
 });

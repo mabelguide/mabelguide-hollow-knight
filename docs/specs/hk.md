@@ -117,6 +117,9 @@ that step.
   stag with the first station opened), is ticked by its own field, and shows its place on the Map.
 - **HK-42** With nothing beside the story met yet there is no Side Quests tab at any spoiler level, rather
   than an empty page, and none is counted as kept back.
+- **HK-43** A step can be over because of something else the player did, and the app then shows its words.
+  None of them names an area that such a player may not have come to; a sleeper's step may name the area the
+  memorial tells of.
 
 ## Left out, on purpose
 
