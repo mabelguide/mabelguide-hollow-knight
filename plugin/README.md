@@ -20,8 +20,18 @@ the player's PC from their own `hollow_knight_Data` folder, with the cog's build
 
 - **The maps**, from the game's own map (`Game_Map`, in `resources.assets`), which says where each room
   goes and has a drawing of it, and each room's own `level` file, which says what its ground is.
+- **The rooms close up**, from each room's own `level` file (what stands in it, how it is lit, and what the game shows
+  or hides by your save) and the `sharedassets` files, `.resS` too, which hold the pictures it is made of.
+  A new save's room is what is drawn. They come last, and the maps work without them.
 - **The pictures in Items**, from the sprites the game's own inventory page draws them with, each cut out
   of its sheet by its own shape.
+
+What it reads there, by kind: the lists of what is in the game (`globalgamemanagers`), its shared things and their
+pictures (`resources.assets`, `sharedassets`, and the `.resS` files beside them, about 3 GB) and its rooms (`level`).
+It reads no save, no sound and no program file there, and changes nothing.
+
+The rooms are painted by a small WebAssembly module, built from `tools/wasm/room-paint.as` by `yarn build:wasm`.
+Its source is ours; `yarn check` and the release fail unless what ships is what that source makes.
 
 Of the game this repo holds names and ids only: no pictures, positions, maps or text. The running game is
 matched by the ids of its rooms.
@@ -39,6 +49,9 @@ names come from the game's own assemblies.
   your own room, marked "you are here". Tap a name to open that area.
 - **Render** is the game's own drawing of each room, in its area's colour, and comes first. A room the game draws in
   parts shows each part as you find it. What you haven't been in is grey.
+- **Closer in, Render** is the room itself, as the game draws it, for each room you have been in. It is the room as a new
+  save has it: no enemies, nothing to pick up, and nothing the story brings later. Two rooms the game's map squeezes
+  out of all shape keep their flat drawing: the lift down to the City of Tears and a tram stop.
 - **Outline** comes first in Dirtmouth and Howling Cliffs: the game draws them far from how they are, and the arrow would
   stand beside them. The Map's own button switches, and what you pick there holds there.
 - **In Outline, rooms** are drawn from the ground the game collides with, each where the game's own map has it. The
@@ -103,9 +116,14 @@ No reference yet.
 - **Not shown:** in Missions, the endings after the first, the Grimm Troupe, Godhome, the Stag Nest and the bosses
   you can pass by.
 - **Not shown:** a thing in a room you have been in that your save has no word of. It may be taken or not.
+- **Not shown:** close up, what moves (water, falling leaves, fog that drifts) and what hangs before the player.
 - **Can be wrong:** in Render the arrow can stand a little beside its room: the game's map is drawn by hand. Of all the
   floor in the game, 91 parts in 100 are on the drawing or within four of its pixels. In
   ten rooms less than half of it is, and there the arrow can stand well off the drawing: Outline has it right.
+- **Can be wrong:** close up, a room stays as a new save has it: a wall you broke is still there, and so is someone who
+  has left.
+- **Can be wrong:** close up, a room is as squeezed or stretched as the game's own map has it, 26 rooms of 302 by more than
+  half as much again.
 - **Can be wrong:** a relic, shard, egg, key or chest ticks when the game writes it down, as you leave the room or rest.
   Charms and abilities tick at once.
 - **Can be wrong:** where rooms lie on top of each other on the game's own map (most of all in Howling
@@ -178,3 +196,6 @@ No reference yet.
 - **Not yet seen on the real game:** the other steps of Missions ticking as they are done, a whole game played
   from start to end beside the app, a nail upgraded, and many things in Items: the Shade Cloak, Monarch Wings,
   Isma's Tear, the nail arts, King's Brand, Void Heart and broken charms among them. Those ran on the made-up game only.
+
+The rooms close up: all of them were built from the real game on the gaming PC (2026-12-30), and 30 looked at as
+pictures. Not seen yet: the app showing them, on an iPad or anywhere, or beside the running game.

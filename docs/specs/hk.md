@@ -152,6 +152,29 @@ the arrow stands believably in what is drawn, and nothing hidden shows early.
   Howling Cliffs. It goes by area, never by room, so that the Map doesn't change its look at a door. Render is
   there to pick.
 
+## The rooms as the game draws them
+
+The maintainer, 2026-12-29: "that is not render though is it, its more 'outline'"; and on 2026-12-30, shown two rooms
+painted from the game's own scenery: "build the real rooms for hollow knight", with the flat drawing when zoomed out.
+
+Done when: zoomed in, a room been in looks like the room in the game, the arrow stands where the player stands in it,
+and the picture has nothing in it that a player on a new save couldn't see there.
+
+- **HK-56** Building makes two pictures of each room, the second twice the first, and an area's map says of each
+  where it lies on the drawing, so that the app can show them from twice its size on. A room the game's map has
+  more than three times out of its shape has none, and keeps its flat drawing. The pictures come after the
+  maps, a few rooms at a time; without the files they are drawn from, the maps are built and it is said.
+- **HK-57** A picture is the room's scenery as its scene has it: each sprite where it is, from the back to the front,
+  in its colour and the room's own light, without what hangs before the player or the dark round them. It
+  ends a little past the open ground, along a light line in the area's colour, and is lifted out of the
+  dark so that its darkest ground can be told from the page.
+- **HK-58** It is as a new save has it, by what the scene's own scripts and state machines do and never by a name:
+  not what comes later (the infection, remains, what is built), nor what the player takes, breaks or beats, but for
+  the ground; nor what covers a hidden place, nor anything alive.
+- **HK-59** A hidden place (HK-11), and a part of a room the game's map waits to draw (HK-47), is in no picture but
+  its own, which is another cell's: the app asks for it only once that shows. No name on the page says what a
+  room is.
+
 ## Things to pick up
 
 Done when: a thing ticks itself by the save's own word, and none is drawn that the save doesn't say is there.

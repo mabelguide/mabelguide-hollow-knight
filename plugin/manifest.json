@@ -12,7 +12,7 @@
       "title": "Hollow Knight",
       "inputs": [
         {
-          "label": "Hollow Knight install folder",
+          "label": "Hollow Knight install folder (its rooms, map and pictures)",
           "folders": [
             "~/.local/share/Steam/steamapps/common/Hollow Knight",
             "~/.steam/steam/steamapps/common/Hollow Knight"
@@ -23,7 +23,8 @@
             "hollow_knight_Data/resources.assets",
             "hollow_knight_Data/resources.assets.resS",
             "hollow_knight_Data/level*",
-            "hollow_knight_Data/sharedassets*.assets"
+            "hollow_knight_Data/sharedassets*.assets",
+            "hollow_knight_Data/sharedassets*.assets.resS"
           ]
         }
       ],

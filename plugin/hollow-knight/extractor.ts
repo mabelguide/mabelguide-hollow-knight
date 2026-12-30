@@ -1,5 +1,5 @@
 import { type AssetOutput, type InputFile } from '@gameslate/sdk';
-import type { AssetExtractor } from '@gameslate/sdk/plugin';
+import { wasmModule, type AssetExtractor } from '@gameslate/sdk/plugin';
 import { GAME_MANAGERS, UnityGame } from '../unity/game-files.js';
 import { AREAS, type Area } from './areas.js';
 import { readGameMap, type GameMap } from './game-map.js';
@@ -17,6 +17,8 @@ import {
 import { Drawings } from './map-pictures.js';
 import { Textures, type Picture } from '../unity/cut-sprite.js';
 import type { RoomPlan } from './room-drawing.js';
+import { MODULE, RoomPainter } from './room-paint.js';
+import { buildRoomPictures, ROOM_PARTS } from './room-pictures.js';
 import { ROOMS } from './rooms.js';
 
 /** What is built from the player's own game folder: a map of each area, one of them all, and the
@@ -29,16 +31,23 @@ class Source {
     readonly game: UnityGame;
     readonly drawings: Drawings;
     private map: GameMap | undefined;
+    private painter: RoomPainter | undefined;
     private readonly plans = new Map<string, RoomPlan[]>();
 
     constructor(inputs: readonly InputFile[]) {
         this.game = new UnityGame(inputs);
-        this.drawings = new Drawings(this.game, new Textures(this.game));
+        this.drawings = new Drawings(new Textures(this.game));
     }
 
     get gameMap(): GameMap {
         this.map ??= readGameMap(this.game);
         return this.map;
+    }
+
+    buildRooms(scenes: ReadonlySet<string>): AssetOutput[] {
+        this.painter ??= new RoomPainter(this.game, wasmModule(MODULE));
+        const rooms = this.gameMap.rooms.filter(r => scenes.has(r.scene));
+        return buildRoomPictures(this.game, rooms, this.drawings, this.painter);
     }
 
     plan(area: Area): RoomPlan[] {
@@ -85,6 +94,9 @@ const placesOf = (area: Area): string[] => [
 const has = (inputs: readonly InputFile[], file: string) =>
     inputs.some(({ name }) => name.split('/').at(-1) === file);
 
+/* the pixels of the first scene's own pictures: a folder without them has none of the rest */
+const ROOM_PIXELS = 'sharedassets0.assets.resS';
+
 export function hollowKnightExtractor(): AssetExtractor {
     let opened: { readonly files: string; readonly source: Source } | undefined;
     /* the core lists the same files anew for each part, and lets each be read only a few times over */
@@ -105,13 +117,24 @@ export function hollowKnightExtractor(): AssetExtractor {
                 })),
                 { id: WHOLE_MAP_ID, label: 'Whole map' },
             ];
-            return has(inputs, RESOURCE_PIXELS)
-                ? { assets: [...maps, { id: PICTURES_ID, label: 'Pictures in Items' }], notes: [] }
-                : { assets: maps, notes: [`no pictures in Items: no ${RESOURCE_PIXELS} here`] };
+            const items = { id: PICTURES_ID, label: 'Pictures in Items' };
+            const hasItems = has(inputs, RESOURCE_PIXELS);
+            const hasRooms = has(inputs, ROOM_PIXELS);
+            const rooms = ROOM_PARTS.map(({ id, label, locations }) => ({ id, label, locations }));
+            return {
+                /* the maps first: they are whole without the rest */
+                assets: [...maps, ...(hasItems ? [items] : []), ...(hasRooms ? rooms : [])],
+                notes: [
+                    ...(hasItems ? [] : [`no pictures in Items: no ${RESOURCE_PIXELS} here`]),
+                    ...(hasRooms ? [] : [`no pictures of the rooms: no ${ROOM_PIXELS} here`]),
+                ],
+            };
         },
         buildAsset: (id, inputs) => {
             const source = open(inputs);
             if (id === PICTURES_ID) return buildItemPictures(source.game);
+            const part = ROOM_PARTS.find(p => p.id === id);
+            if (part) return source.buildRooms(new Set(part.rooms.map(r => r.scene)));
             return id === WHOLE_MAP_ID ? buildWhole(source) : buildArea(source, areaById(id));
         },
     };

@@ -131,6 +131,10 @@ export class SerializedFile {
         const { offset, size } = this.row(id);
         return new ByteReader(this.bytes(this.dataStart + offset, size));
     }
+    /** Where in its file an object starts. */
+    startOf(id: number): number {
+        return this.dataStart + this.row(id).offset;
+    }
     /** The script a MonoBehaviour runs, or null where the developers deleted it (Unity keeps the
      * component, as "missing script"). */
     scriptOf(id: number): ObjectRef | null {

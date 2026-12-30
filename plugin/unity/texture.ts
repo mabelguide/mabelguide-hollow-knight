@@ -17,8 +17,9 @@ export interface Texture {
 }
 
 /* `TextureFormat` */
-const RGBA32 = 4;
-const DXT5 = 12;
+export const RGBA32 = 4;
+export const DXT5 = 12;
+export const BC7 = 25;
 
 export const PIXEL_BYTES = 4;
 /* a block is four pixels square: eight bytes of alpha, then eight of colour */
@@ -130,15 +131,36 @@ function readHeader(r: ByteReader) {
     return { name, width, height, format };
 }
 
-export function readTexture(game: UnityGame, { file, id }: FoundObject): Texture {
+/** Where a texture's pixels are: `format` is Unity's own number for how they are packed. */
+export interface TexturePlace {
+    readonly name: string;
+    readonly width: number;
+    readonly height: number;
+    readonly format: number;
+    /** the file its pixels are in, beside the one that names it or that one itself, and where */
+    readonly stream: string;
+    readonly offset: number;
+    readonly size: number;
+}
+
+export function findTexture({ file, id }: FoundObject): TexturePlace {
     const r = file.reader(id);
-    const { name, width, height, format } = readHeader(r);
-    const how = need(FORMATS.get(format), () => `${name}: texture format ${format} isn't read`);
-    guard(r.i32() === 0, () => `${name}: its pixels are not in a stream`);
+    const header = readHeader(r);
+    const { name } = header;
+    const own = r.i32();
+    /* a small one can keep its pixels with it */
+    if (own > 0)
+        return { ...header, stream: file.name, offset: file.startOf(id) + r.at, size: own };
     const [offset, size] = [r.i64(), r.u32()];
+    const stream = need(r.string().split('/').at(-1), () => `${name}: no stream`);
+    return { ...header, stream, offset, size };
+}
+
+export function readTexture(game: UnityGame, found: FoundObject): Texture {
+    const { name, width, height, format, stream, offset, size } = findTexture(found);
+    const how = need(FORMATS.get(format), () => `${name}: texture format ${format} isn't read`);
     const wanted = how.bytes(width, height);
     guard(size >= wanted, () => `${name}: ${size} bytes for ${width} by ${height}`);
-    const stream = need(r.string().split('/').at(-1), () => `${name}: no stream`);
     const data = game.read(stream, offset, wanted);
     return { name, width, height, copyPixel: how.open(data, width) };
 }

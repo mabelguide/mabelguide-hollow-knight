@@ -107,7 +107,8 @@ describe('what is built (HK-01)', () => {
         const { assets, notes } = extractor.listAssets(inputs, 'folder');
         const maps = [...AREAS.map(a => a.id), WHOLE_MAP_ID];
         expect(assets.map(a => a.id)).toEqual([...maps, PICTURES_ID]);
-        expect(notes).toEqual([]);
+        /* the made-up folder has none of the files the rooms are drawn from (HK-56) */
+        expect(notes).toEqual([expect.stringContaining('no pictures of the rooms')]);
         const rooms = ROOMS.filter(r => r.area === first.id);
         expect(assets[0]?.locations).toEqual([first.id, ...rooms.map(r => roomKey(r.scene))]);
         expect(extractor.listAssets([], 'folder').assets).toEqual([]);

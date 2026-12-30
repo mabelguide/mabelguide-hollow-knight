@@ -3,7 +3,8 @@ import { componentsOf, fieldsOf, type FoundObject, type UnityGame } from '../uni
 import { need } from '../unity/need.js';
 import { apply, Scene, type Affine, type Point } from '../unity/scene.js';
 import { CLASS, SerializedFile } from '../unity/serialized-file.js';
-import { readSpriteSize, spriteOf, type SpriteSize } from '../unity/sprite.js';
+import { readSpriteSize, type SpriteSize } from '../unity/sprite.js';
+import { spriteOf } from '../unity/sprite-renderer.js';
 import { AREAS, type Area } from './areas.js';
 import { findPiece, findRoom, type PieceRow, type RoomRow } from './rooms.js';
 

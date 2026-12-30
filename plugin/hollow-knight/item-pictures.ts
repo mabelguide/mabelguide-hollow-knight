@@ -18,7 +18,7 @@ export function buildItemPictures(game: UnityGame): AssetOutput[] {
     const spriteOf = finder(game);
     return ITEMS.flatMap(({ icon }): AssetOutput[] => {
         if (icon === undefined) return [];
-        const picture = cropped(cutSprite(game, spriteOf(icon), textures));
+        const picture = cropped(cutSprite(spriteOf(icon), textures));
         const encoding = { format: 'webp', lossless: true } as const;
         return [{ kind: 'image', id: icon, purpose: 'icon', encoding, ...picture }];
     });

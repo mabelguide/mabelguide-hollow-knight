@@ -16,14 +16,15 @@ const REF_BYTES = 12;
 /* its offset on the atlas, and how the atlas's places are worked out */
 const ATLAS_ROW_REST_BYTES = 8 + 16;
 
-/* A SpriteAtlas's row for a sprite: two textures, its place, what it is known by. */
-function placedIn(atlas: FoundObject, key: string): Placed {
+/* A SpriteAtlas's rows: for each sprite, by what it is known by, its texture and its place there. */
+function placesOf(atlas: FoundObject): Map<string, Placed> {
     const r = atlas.file.reader(atlas.id);
     const name = r.string();
     r.skip(REF_BYTES * r.i32());
     for (let names = r.i32(); names > 0; names--) r.string();
+    const places = new Map<string, Placed>();
     for (let rows = r.i32(); rows > 0; rows--) {
-        const isIt = readKey(r) === key;
+        const key = readKey(r);
         const texture = r.ref();
         r.ref();
         const [from, size, offset] = [readPoint(r), readPoint(r), readPoint(r)];
@@ -31,12 +32,49 @@ function placedIn(atlas: FoundObject, key: string): Placed {
         const shrunk = r.f32();
         const settings = r.u32();
         skipOtherTextures(r);
-        if (!isIt) continue;
         guard(shrunk === 1, () => `${name}: a sprite packed at ${shrunk} of its size`);
-        return { texture, from, size, offset, settings };
+        places.set(key, { texture, from, size, offset, settings });
     }
-    throw new Error(`${name}: the atlas has no such sprite`);
+    return places;
 }
+
+/** Atlases read once for all the sprites found on them. */
+export class Atlases {
+    private readonly held = new Map<string, Map<string, Placed>>();
+    constructor(private readonly game: UnityGame) {}
+
+    /** Where a sprite's pixels are: the texture, and its place there as it is packed. */
+    find(found: FoundObject, { atlas, key, placed }: Sprite): OnSheet {
+        const home = atlas ? this.game.follow(found.file, atlas) : found;
+        const place = atlas
+            ? need(this.placesOn(home).get(key), 'the atlas has no such sprite')
+            : placed;
+        const turn = (place.settings >> TURN_SHIFT) & TURN_MASK;
+        guard(turn <= TURNED_ABOUT, 'a sprite packed on its side, which isn’t read');
+        return {
+            texture: this.game.follow(home.file, place.texture),
+            place,
+            isAcross: turn === FLIPPED_ACROSS || turn === TURNED_ABOUT,
+            isUp: turn === FLIPPED_UP || turn === TURNED_ABOUT,
+        };
+    }
+
+    private placesOn(atlas: FoundObject): Map<string, Placed> {
+        const key = `${atlas.file.name}:${atlas.id}`;
+        const places = this.held.get(key) ?? placesOf(atlas);
+        this.held.set(key, places);
+        return places;
+    }
+}
+
+export interface OnSheet {
+    readonly texture: FoundObject;
+    readonly place: Placed;
+    /** packed the other way round, and upside down */
+    readonly isAcross: boolean;
+    readonly isUp: boolean;
+}
+
 /** A sprite as it is drawn: red, green, blue and alpha, the top row first. */
 export interface Picture {
     readonly width: number;
@@ -53,16 +91,11 @@ const [FLIPPED_ACROSS, FLIPPED_UP, TURNED_ABOUT] = [1, 2, 3];
  * Cuts a sprite out of its texture by its own shape: an atlas packs them so close that another's
  * corner reaches into its rectangle.
  */
-export function cutSprite(game: UnityGame, found: FoundObject, textures: Textures): Picture {
+export function cutSprite(found: FoundObject, textures: Textures): Picture {
     const sprite = readSprite(found);
-    const { name, atlas, key } = sprite;
-    const home = atlas ? game.follow(found.file, atlas) : found;
-    const { texture, from, size, offset, settings } = atlas ? placedIn(home, key) : sprite.placed;
-    const turn = (settings >> TURN_SHIFT) & TURN_MASK;
-    guard(turn <= TURNED_ABOUT, () => `${name}: packed on its side, which isn't read`);
-    const isAcross = turn === FLIPPED_ACROSS || turn === TURNED_ABOUT;
-    const isUp = turn === FLIPPED_UP || turn === TURNED_ABOUT;
-    const sheet = textures.open(game.follow(home.file, texture));
+    const { texture, place, isAcross, isUp } = textures.atlases.find(found, sprite);
+    const { from, size, offset } = place;
+    const sheet = textures.open(texture);
     const [width, height] = [Math.round(sprite.width), Math.round(sprite.height)];
     const pixels = new Uint8Array(width * height * PIXEL_BYTES);
     /* the middle of a pixel, from the left or the bottom of what was packed */
@@ -81,7 +114,10 @@ export function cutSprite(game: UnityGame, found: FoundObject, textures: Texture
 /** Textures kept while many sprites are cut from them. */
 export class Textures {
     private readonly held = new Map<string, Texture>();
-    constructor(private readonly game: UnityGame) {}
+    readonly atlases: Atlases;
+    constructor(private readonly game: UnityGame) {
+        this.atlases = new Atlases(game);
+    }
     open(found: FoundObject): Texture {
         const key = `${found.file.name}:${found.id}`;
         const texture = this.held.get(key) ?? readTexture(this.game, found);

@@ -102,6 +102,8 @@ class Scripts {
 export interface FakeThing {
     readonly name: string;
     readonly at?: Point;
+    /** how far behind the player it is; before them, less than 0 */
+    readonly depth?: number;
     readonly scale?: Point;
     readonly layer?: number;
     readonly isOff?: boolean;
@@ -123,7 +125,7 @@ export class FakeFile {
 
     /** A GameObject with its transform and components, and those under it. */
     add(thing: FakeThing, parent = 0): number {
-        const { name, at = [0, 0], scale = [1, 1], layer = 0, isOff = false } = thing;
+        const { name, at = [0, 0], depth = 0, scale = [1, 1], layer = 0, isOff = false } = thing;
         const { scripts = {}, parts = [], children = [] } = thing;
         /* its places first, since each names the others */
         const own = this.object(CLASS.gameObject, new ByteWriter());
@@ -152,7 +154,7 @@ export class FakeFile {
                 .i16(0)
                 .u8(isOff ? 0 : 1),
         );
-        const place = new ByteWriter().ref(own).f32(0, 0, 0, 1, ...at, 0, ...scale, 1);
+        const place = new ByteWriter().ref(own).f32(0, 0, 0, 1, ...at, depth, ...scale, 1);
         place.i32(under.length);
         under.forEach(id => place.ref(id));
         this.fill(transform, place.ref(parent));
@@ -353,13 +355,21 @@ export const texture = (
         .i32(size)
         .string('archive:/resources.assets.resS');
 
+export interface FakeLook {
+    /** a material, by its id in the same file */
+    readonly material?: number;
+    readonly colour?: readonly [number, number, number, number];
+    readonly isAcross?: boolean;
+    readonly layer?: number;
+    readonly isOff?: boolean;
+}
+
 /** What draws that sprite. */
-export const renderer = (spriteId: number) =>
-    [
-        CLASS.spriteRenderer,
-        new ByteWriter()
-            .zeros(28 - 12 + 44)
-            .i32(0)
-            .zeros(48)
-            .ref(spriteId),
-    ] as const;
+export function renderer(spriteId: number, look: FakeLook = {}) {
+    const { material, colour = [1, 1, 1, 1], isAcross = false, layer = 0, isOff } = look;
+    const w = new ByteWriter().u8(isOff ? 0 : 1).zeros(28 - 12 - 1 + 44);
+    if (material === undefined) w.i32(0);
+    else w.i32(1).ref(material);
+    w.zeros(44).i16(layer).i16(0).ref(spriteId);
+    return [CLASS.spriteRenderer, w.f32(...colour).raw([isAcross ? 1 : 0, 0])] as const;
+}

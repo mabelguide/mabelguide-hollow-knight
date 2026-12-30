@@ -130,10 +130,16 @@ export class Scene {
         );
     }
 
+    /** The GameObject it hangs from; null for one that hangs from none. */
+    parentOf(gameObject: number): number | null {
+        const { parent } = this.transform(this.transformOf(gameObject));
+        return parent === 0 ? null : this.transform(parent).gameObject;
+    }
+
     /** The name of the GameObject it hangs from; null for one that hangs from none. */
     parentNameOf(gameObject: number): string | null {
-        const { parent } = this.transform(this.transformOf(gameObject));
-        return parent === 0 ? null : this.gameObject(this.transform(parent).gameObject).name;
+        const parent = this.parentOf(gameObject);
+        return parent === null ? null : this.gameObject(parent).name;
     }
 
     /** A component of a GameObject, by its class; null with none. */

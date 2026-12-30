@@ -29,6 +29,7 @@ import { PICKUPS } from './pickups.js';
 import type { RoomPlan } from './room-drawing.js';
 import { readRoomFile, type RoomFile } from './room-file.js';
 import { pack } from './pack.js';
+import { sceneryOf } from './room-scenery.js';
 import { ROOMS } from './rooms.js';
 import { FakeGame } from './running.fixtures.js';
 import { source } from './source.js';
@@ -269,13 +270,22 @@ function floorOnDrawing(drawings: Drawings, { room, part }: RoomPlan, file: Room
 const PAPER_PIXELS = 69;
 const CLEAR_INK = 40;
 
-describe('HK-49, HK-54: what was settled on the real files still holds', () => {
+/* the womb in the Crossroads, the vine beside it, and the Ancient Basin */
+const INFECTED_FROM_THE_START = [
+    'Abyss_17',
+    'Abyss_19',
+    'Abyss_20',
+    'Crossroads_21',
+    'Crossroads_22',
+];
+
+describe('HK-49, HK-54, HK-58: what was settled on the real files still holds', () => {
     it.runIf(GAME)(
         'HK-49: the outlines come first just where the drawing is too far from the ground',
         () => {
             const game = new UnityGame(filesOf(GAME ?? ''));
             const map = readGameMap(game);
-            const drawings = new Drawings(game, new Textures(game));
+            const drawings = new Drawings(new Textures(game));
             const wrong: string[] = [];
             for (const area of AREAS) {
                 const rows = planArea(game, map, area).map(plan =>
@@ -287,6 +297,29 @@ describe('HK-49, HK-54: what was settled on the real files still holds', () => {
                     wrong.push(`${area.id} ${share.toFixed(3)}`);
             }
             expect(wrong).toEqual([]);
+        },
+        WHOLE_GAME_MS,
+    );
+
+    /* the rule goes by what the scenes do; the names here only check it */
+    it.runIf(GAME)(
+        'HK-58: on every room’s picture nothing is there to be taken, and the infection only where a new save has it',
+        () => {
+            const game = new UnityGame(filesOf(GAME ?? ''));
+            const taken: string[] = [];
+            const infected = new Set<string>();
+            for (const { scene: name } of ROOMS) {
+                const scene = new Scene(game.scene(name));
+                sceneryOf(game, scene, (id, why) => {
+                    if (why) return;
+                    const { name: thing } = scene.gameObject(id);
+                    if (/^infected_/.test(thing)) infected.add(name);
+                    if (/^(Shiny Item|Heart Piece|Vessel Fragment|Dream Plant Orb)/.test(thing))
+                        taken.push(`${name} ${thing}`);
+                });
+            }
+            expect(taken).toEqual([]);
+            expect([...infected].sort()).toEqual(INFECTED_FROM_THE_START);
         },
         WHOLE_GAME_MS,
     );

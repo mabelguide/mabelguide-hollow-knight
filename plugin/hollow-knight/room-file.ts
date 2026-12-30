@@ -8,7 +8,7 @@ import { PICKUPS, type Pickup } from './pickups.js';
 
 /* What a room's own file says of it: its size, its ground, the ways out and where things stand. */
 
-const GROUND_LAYER = 8;
+export const GROUND_LAYER = 8;
 const TILE_MAP = 'tk2dTileMap';
 const WAY_OUT = 'TransitionPoint';
 /** what the game's map marks and the room itself places, by script */
@@ -61,9 +61,9 @@ export function readRoomFile(
     game: UnityGame,
     sceneName: string,
     asked: readonly string[] = [],
+    scene = new Scene(game.scene(sceneName)),
 ): RoomFile {
-    const file = game.scene(sceneName);
-    const scene = new Scene(file);
+    const { file } = scene;
     const ways: WayOut[] = [];
     const stands: Point[] = [];
     const things: Thing[] = [];

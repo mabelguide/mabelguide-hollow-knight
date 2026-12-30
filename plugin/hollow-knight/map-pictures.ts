@@ -1,6 +1,5 @@
 import { guard, mixColours, type FloorplanDrawingOutput } from '@gameslate/sdk';
 import { cutSprite, type Picture, type Textures } from '../unity/cut-sprite.js';
-import type { UnityGame } from '../unity/game-files.js';
 import type { Point } from '../unity/scene.js';
 import { need } from '../unity/need.js';
 import { readSprite } from '../unity/sprite.js';
@@ -54,6 +53,15 @@ export const laidIn = (plans: readonly Pick<RoomPlan, 'room'>[]): Laid[] =>
         ];
     });
 
+/** Whether a point of the game's map is on a room's own drawing, or on a part of it. */
+export interface RoomInk {
+    readonly isOwn: (at: Point) => boolean;
+    readonly pieces: ReadonlyArray<{
+        readonly cell: string;
+        readonly isIn: (at: Point) => boolean;
+    }>;
+}
+
 /* any fainter is nothing: the drawings fade out where a place goes on */
 const FAINTEST = 6;
 /* the shape is this much wider than the drawing all round, so that a line at its edge stays whole */
@@ -64,14 +72,11 @@ export class Drawings {
     private readonly cuts = new Map<string, Picture>();
     private readonly outlines = new Map<string, Lines>();
 
-    constructor(
-        private readonly game: UnityGame,
-        private readonly textures: Textures,
-    ) {}
+    constructor(private readonly textures: Textures) {}
 
     cut({ sprite }: Art): Picture {
         const key = keyOf(sprite);
-        const cut = this.cuts.get(key) ?? cutSprite(this.game, sprite, this.textures);
+        const cut = this.cuts.get(key) ?? cutSprite(sprite, this.textures);
         this.cuts.set(key, cut);
         return cut;
     }
@@ -120,6 +125,28 @@ export class Drawings {
                 }
             return other > both * DRAWN_AGAIN ? [isInked] : [];
         });
+    }
+
+    /** Which points of the game's map a room's own drawing is at, and each part that waits to be found. */
+    inkOf(room: RoomPlan['room']): RoomInk {
+        const [own, ...pieces] = laidIn([{ room }]);
+        guard(own, 'a room with no drawing');
+        const isOwn = this.isInked(own.art);
+        return {
+            isOwn,
+            pieces: pieces.map(piece => {
+                const isIts = this.isInked(piece.art);
+                /* one that draws its room again has only what it adds */
+                const isAgain = this.piecesOver(own, [piece]).length === 0;
+                return { cell: piece.cell, isIn: at => isIts(at) && !(isAgain && isOwn(at)) };
+            }),
+        };
+    }
+
+    private isInked(art: Art): (at: Point) => boolean {
+        const cut = this.cut(art);
+        const fit = this.fit(art, ON_THE_MAP);
+        return at => inkAt(cut, takeBack(fit, put(ON_THE_MAP, at))).alpha >= FAINTEST;
     }
 
     /** From a drawing's own pixels, up being up, to the paper. */

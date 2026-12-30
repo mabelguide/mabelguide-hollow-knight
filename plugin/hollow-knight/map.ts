@@ -25,6 +25,7 @@ import { paperFor, put, takeBack, type Fit } from './frame.js';
 import type { GameMap } from './game-map.js';
 import { roomKey } from './hash.js';
 import { opensInOutline } from './outline-first.js';
+import { closeUpOf } from './close-ups.js';
 import { boxesOf, laidIn, pieceKey, type Drawings } from './map-pictures.js';
 import type { Picture } from '../unity/cut-sprite.js';
 import { hiddenPickups, pinIn, pinsOf, stepPins, toWorld } from './pins.js';
@@ -260,6 +261,7 @@ export function buildAreaMap(
     const own = <T extends { readonly area: Area }>(all: readonly T[]) =>
         all.filter(m => m.area.id === area.id);
     const pins = pinsOf(plans, { marks: own(map.marks), grubs: own(map.grubs) }, paper.fit);
+    const closeUp = closeUpOf(plans, paper.fit, drawings);
     const secretWhen = { ...secret(plans), ...Object.fromEntries(hiddenPickups(plans)) };
     /* a room goes by its area's name, so it is as reached as its area: the app keeps back the name
      * of any place not reached, wherever it stands */
@@ -286,6 +288,7 @@ export function buildAreaMap(
                         headingSign: 1,
                         landmarks: [...cornersOf(paper, fit), ...pins.map(p => pinIn(p, fit))],
                         exploredWhen: explored(plans),
+                        ...{ closeUp },
                         ...(Object.keys(secretWhen).length > 0 ? { secretWhen } : {}),
                     },
                 ],

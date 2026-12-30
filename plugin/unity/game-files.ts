@@ -41,6 +41,10 @@ export class UnityGame implements FileStore {
     read(name: string, offset: number, length: number): Uint8Array {
         return this.input(name).read(offset, length);
     }
+    /** What the plugin's WebAssembly reads a file by. */
+    handleOf(name: string): number {
+        return need(this.input(name).handle, () => `${name} can't be read by WebAssembly`);
+    }
     private input(name: string): InputFile {
         return need(this.inputs.get(name), () => `the game folder has no ${name}`);
     }

@@ -71,6 +71,8 @@ export interface WorldOptions {
     readonly piece?: string;
     /** the first room of each area has a drawing with nothing on it */
     readonly isBlank?: boolean;
+    /** a room's drawing is this many times wider for its height than the room */
+    readonly squeeze?: number;
 }
 
 export function roomOf(area: number, side: number): string {
@@ -85,6 +87,32 @@ const solid = (name: string, [x, y]: Point, [w, h]: Point): FakeThing => ({
     layer: GROUND_LAYER,
     parts: [box(w, h)],
 });
+
+/** What lights a room: each channel's curve a straight line between its two ends. */
+export const sceneManager = ({
+    ambient = [1, 1, 1],
+    brightness = 1,
+    saturation = 0.83,
+    curve = [0, 1],
+}: {
+    ambient?: readonly [number, number, number];
+    brightness?: number;
+    saturation?: number;
+    curve?: Point;
+} = {}): FakeThing => {
+    const w = new ByteWriter()
+        .zeros(7 * 4)
+        .f32(saturation)
+        .i32(0);
+    const slope = curve[1] - curve[0];
+    for (let n = 0; n < 3; n++) {
+        w.i32(2);
+        curve.forEach((value, at) => w.f32(at, value, slope, slope).zeros(3 * 4));
+        w.zeros(3 * 4);
+    }
+    w.f32(...ambient, 1).f32(brightness);
+    return { name: '_SceneManager', scripts: { SceneManager: w } };
+};
 
 const wayOut = (name: string, at: Point, to: string): FakeThing => ({
     name,
@@ -222,6 +250,7 @@ export function fakeWorld(
         pickupAt = PICKUP_AT,
         piece,
         isBlank,
+        squeeze = 1,
     }: WorldOptions = {},
 ): FakeFolder {
     const rooms = roomsOf(perArea, hasStory);
@@ -230,6 +259,7 @@ export function fakeWorld(
     for (const room of rooms) {
         const file = folder.scene(room.scene);
         file.add(tileMap);
+        file.add(sceneManager());
         const things = [...thingsIn(room, isOpen), ...pickupsIn(room, pickupAt)].filter(
             t => t.name !== without,
         );
@@ -238,7 +268,7 @@ export function fakeWorld(
         );
     }
     const { resources } = folder;
-    const size: Point = [WIDTH * SCALE, HEIGHT * SCALE];
+    const size: Point = [WIDTH * SCALE, (HEIGHT * SCALE) / squeeze];
     const drawing = drawingOf(folder, 'a room', size);
     const blank = isBlank ? drawingOf(folder, 'a blank', size, 1) : drawing;
     const half = piece === undefined ? 0 : drawingOf(folder, 'a piece', [size[0] / 2, size[1]]);

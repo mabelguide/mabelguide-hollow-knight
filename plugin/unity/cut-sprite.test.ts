@@ -24,7 +24,7 @@ function gameWith(format: number, pixels: readonly number[]) {
 
 function cut(folder: FakeFolder, id: number): Picture {
     const game = new UnityGame(folder.inputs());
-    return cutSprite(game, { file: game.file('resources.assets'), id }, new Textures(game));
+    return cutSprite({ file: game.file('resources.assets'), id }, new Textures(game));
 }
 
 /** Where on the sheet each pixel came from, the top row first; null where nothing is drawn. */

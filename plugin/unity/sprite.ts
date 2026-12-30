@@ -1,5 +1,5 @@
 import { extent, guard } from '@gameslate/sdk';
-import type { ByteReader, ObjectRef } from './byte-reader.js';
+import { ByteReader, type ObjectRef } from './byte-reader.js';
 import type { FoundObject } from './game-files.js';
 import type { Point } from './scene.js';
 import { CLASS } from './serialized-file.js';
@@ -34,6 +34,8 @@ export interface Sprite {
     /** its own shape: corners about its pivot, in the game's units, and three to a triangle */
     readonly corners: readonly Point[];
     readonly triangles: readonly number[];
+    /** the same as its file has them: three floats a corner, two bytes an index */
+    readonly shape: { readonly corners: Uint8Array; readonly triangles: Uint8Array };
     /** its own texture and where on it; of no meaning for one in an atlas */
     readonly placed: Placed;
 }
@@ -94,24 +96,25 @@ export function readSprite({ file, id }: FoundObject): Sprite {
 }
 
 /* the corners come first in its vertex data */
-function readShape(r: ByteReader): Pick<Sprite, 'corners' | 'triangles'> {
+function readShape(r: ByteReader): Pick<Sprite, 'corners' | 'triangles' | 'shape'> {
     r.skip(PART_BYTES * r.i32());
-    const indexes = r.i32() / 2;
-    const triangles = Array.from({ length: indexes }, () => r.u16());
+    const packed = r.take(r.i32());
+    const indexes = new ByteReader(packed);
+    const triangles = Array.from({ length: packed.length / 2 }, () => indexes.u16());
     r.align();
     const count = r.i32();
     r.skip(CHANNEL_BYTES * r.i32());
     const bytes = r.i32();
     guard(count > 0 && bytes >= count * CORNER_BYTES, 'a sprite with no corners');
-    const end = r.at + bytes;
+    const own = r.take(bytes).subarray(0, count * CORNER_BYTES);
+    r.align();
+    const places = new ByteReader(own);
     const corners = Array.from({ length: count }, (): Point => {
-        const corner = readPoint(r);
-        r.f32();
+        const corner = readPoint(places);
+        places.f32();
         return corner;
     });
-    r.at = end;
-    r.align();
-    return { corners, triangles };
+    return { corners, triangles, shape: { corners: own, triangles: packed } };
 }
 
 export function readSpriteSize(found: FoundObject): SpriteSize {
@@ -125,21 +128,4 @@ export function readSpriteSize(found: FoundObject): SpriteSize {
         return max - min;
     };
     return { name, width, height, pivot, drawn: [reach(0) / width, reach(1) / height] };
-}
-
-/* a SpriteRenderer: its GameObject, thirteen flags padded, how it is lit, its materials, and what it
- * is sorted by, before its sprite */
-const FLAGS_END = 28;
-const LIGHT_BYTES = 4 + 4 + 4 + 32;
-const SORTING_BYTES = 4 + 12 * 3 + 4 + 4;
-
-/** The sprite a SpriteRenderer draws, or null for none. */
-export function spriteOf({ file, id }: FoundObject): { file: number; id: number } | null {
-    const r = file.reader(id);
-    r.at = FLAGS_END;
-    r.skip(LIGHT_BYTES);
-    r.skip(12 * r.i32());
-    r.skip(SORTING_BYTES);
-    const sprite = r.ref();
-    return sprite.id === 0 ? null : sprite;
 }

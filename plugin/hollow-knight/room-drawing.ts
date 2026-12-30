@@ -26,6 +26,8 @@ export interface RoomPlan {
     /** whether a line between two of its points has only the open sky on its other side */
     readonly isSky: (a: Point, b: Point) => boolean;
     readonly pockets: ReadonlyArray<{
+        /** the number of its squares in `grid` */
+        readonly cell: number;
         readonly walls: Pocket['walls'];
         readonly lines: ReadonlyArray<readonly Point[]>;
     }>;
@@ -36,6 +38,7 @@ export interface RoomPlan {
     /** what the story's steps send the player to here */
     readonly spots: readonly Thing[];
     readonly pickups: RoomFile['pickups'];
+    readonly grid: Grid;
 }
 
 export function planRoom(room: MapRoom, file: RoomFile): RoomPlan {
@@ -61,6 +64,7 @@ export function planRoom(room: MapRoom, file: RoomFile): RoomPlan {
         rough: outlinesOf(grid, cell => cell === REACHED, ROUGH),
         isSky: skyIn(grid),
         pockets: pockets.map(({ cell, walls }) => ({
+            cell,
             walls,
             lines: outlinesOf(grid, c => c === cell, TRUE),
         })),
@@ -69,6 +73,7 @@ export function planRoom(room: MapRoom, file: RoomFile): RoomPlan {
         things: file.things,
         spots: file.spots,
         pickups: file.pickups,
+        grid,
     };
 }
 
