@@ -7,6 +7,13 @@ Read when the plugin has `assets.ts` or committed map data: extractors, pictures
   Mark a location `partial: true` when it builds only some of the game's assets: a complete
   build from any other location drops what it didn't build, so a cartridge source that makes
   only icons would wipe the maps a port's archive made (caught in review, 2026-12-10).
+  A folder a `partial` location lists is never asked about when the game runs from it, while one no
+  location lists is: so never list, as `partial`, a folder players are likely to use (Freedoom in
+  `~/Games/Freedoom`, 2026-12-29).
+  Name the exact files a build opens. `*.wad` also matched the port's own `dsda-doom.wad`, so a player was
+  asked, said yes, and got a failed build. A location without `files` never gets the running game's
+  folder offered. Run `yarn validate` after any change of folders, and test that a folder with only the
+  port's own files or a mod matches **no** location, not just the first.
   A pattern reaches one folder down, so a disc whose files sit in several folders needs a location
   and a build for each until core #401 lands. Mark the others `partial`, build the maps first (any
   other build first counts the game as built, so its start builds no maps), and say in the README
@@ -238,7 +245,9 @@ slow, move the loop into a WebAssembly module the plugin bundles:
     is refused); `@external("gameslate", "input_read") declare function input_read(...)`.
 - **Capabilities:** asset code's modules may import `gameslate.input_read(handle: i32, offset:
   i64, length: i32, ptr: i32)`, which reads an input range (64 MB at most) straight into the
-  module's memory; the handle is `InputFile.handle`. Live code's modules import nothing.
+  module's memory; the handle is `InputFile.handle`. Live code's modules import nothing. A module
+  importing from `mabel` needs `"minSdk": "0.54.0"` or later in `plugin/manifest.json`, so an older
+  app says it is too old instead of refusing the module; `validate` fails without it.
 - **Memory:** the core creates it with a maximum of 1 GB (asset code) or 16 MB (live code), or
   the module's own smaller maximum. `memory.grow` past it returns -1. Declare a starting size
   (`--initial-memory`) big enough for your buffers, or grow it yourself.
@@ -398,12 +407,15 @@ bundles; a package without a licence file fails the build) and copies the repo's
   export: `{ id, extractors: new Map([[gameId, factory]]) }`); a game's `assets.ts` elsewhere is
   never bundled, and `validate` prints `assets: none`. Perfect Dark's objective-text extractor sat
   unoffered for a release, blamed on underscores in its ids, which were valid (2026-12-05).
+- **Each part of a build gets its own list of files,** so a cache keyed on that list reads everything again
+  and runs into the read limit. Key it on names and sizes (Hollow Knight, 2026-12-29).
 - **Time one stage in the sandbox early:** native timings hid a tenfold slowdown. Map keys above
   31 bits, and unpacking arrays in inner loops, are slow there (gameslate-perfectdark,
   2026-12-23). A timed log piped through `sed` needs `sed -u`, or its lines come late with wrong times.
 - **Check which ROM or region the player's PC has against what the asset step accepts.** Perfect
   Dark 0.5.9 took only the US ROM, and the PC has the European one (2026-12-23).
-- **Log the byte ranges the extractor reads from a big disc once, and replay them locally** (72 MB of
+- **Count the reads of each file before the first real sandbox run,** where every read costs far more than in Node. Log the
+  byte ranges read from a big disc once, and replay them locally (72 MB of
   7.8 GB, 2026-12-23). `extract-assets` saying "No plugin builds assets" can be the sandbox's time
   budget on a loaded machine: `DEBUG='gameslate:*'` shows the real reason.
 - **Whether maps need a rebuild:** compare the released `assets.js` with the pinned one. Any text
@@ -419,3 +431,8 @@ bundles; a package without a licence file fails the build) and copies the repo's
   parts (size, gap to the body), then look at all of them: each finds what the other misses (2026-12-27).
 - **A margin belongs to the frame that draws a picture, not to the picture:** the same file is the Map's small
   dot, which a margin would shrink (2026-12-27).
+- **Look at every icon the build makes, on one sheet, beside its name.** Chrono Trigger's "star", "katana" and "item"
+  icons were a "#", a ")" and a "x" of the menu's font: the cells were guessed, and the tests checked only that
+  each had pixels (gameslate-ps1, 2026-12-29).
+- **Cut a thing's picture out of the game's screen:** its frame and plain background make a frame in a frame in the Inventory. Test that nearly all
+  of the edge is clear for every picture: one of 96 had its frame a dot further in (Resident Evil 2, 2026-12-29).

@@ -323,7 +323,8 @@ Anything with a place to move through, a track or a board still gets one.
   `2ea54c0`, 2026-12-22).
 - **A place with no position read picks its map by location id alone.** Two places that need
   different maps (an act by day and by night) need different location ids, or both show the
-  first one's map (gameslate-xbox360 0.2.17, `rooftop-run-night`, 2026-12-22).
+  first one's map (gameslate-xbox360 0.2.17, `rooftop-run-night`, 2026-12-22). A place of many rooms opens at its
+  first one, wherever the player is: until there is a position, send no place, or the one just left (Chrono Trigger, 2026-12-30).
 - **The game's own character waypoints make good routes** (gameslate-perfectdark, 2026-12-23):
   - make each an area with no outline, join ground only to waypoints that see each other, and put
     tiles in one area only if they see each other (the app draws a straight line inside an area);
@@ -353,8 +354,9 @@ Anything with a place to move through, a track or a board still gets one.
 - **Filler in a placement table makes false pins:** find how the game pads it (one entry four times
   over in Final Fantasy Tactics), and test that the extractor puts the pins on the maps it builds.
 - **A pin's text must still be true once the thing is found** (Final Fantasy Tactics, 2026-12-24).
-- **A map file can hold several rooms.** Take which one a scene is from the doors that lead to it:
-  Legend of Mana drew 191 scenes with another room's plan (2026-12-24).
+- **A map file can hold several rooms, and a door can leave the map number as it was.** Follow the doors, and test the place list against every map they set or carry over: Legend of Mana drew 191 scenes with another room's plan, Silent Hill lost Harry in two buildings (2026-12-29).
+- **A door's name is checked by its way back:** build every map and list each named place with no door leading
+  back. That finds misfiled rooms, misread tables and scene jumps (gameslate-ps1 `doors.disc.test.ts`, 2026-12-29).
 - **A list of rooms left holds only rooms the player can enter.** Fill the open tiles from behind each
   shut way, and compare the map with a finished save: what is still grey or pinned there is a square
   nobody enters, or a rule of yours that is wrong. Check boss arenas and a second character's road
@@ -391,6 +393,18 @@ Anything with a place to move through, a track or a board still gets one.
   an enemy: ten of Ocarina's were ("Get up to 2F" said "Next: Blade Trap") and a gated test that would have said so wasn't run (2026-12-28).
 - **Sweep the steps, not one screen:** with each step as Next, list what is marked in its place, in every place that leads there and in
   the place its own way out opens. 44 of both Zeldas' steps marked the way back (MAP-573, 2026-12-28).
+- **A step on a clock names its door.** An escape through several rooms needs the way on marked in each, and told from the way back: read both from the
+  game's entrance table and follow them through the player's own files in a test, first room to last. Where one map holds several legs of it,
+  show each leg's doors only on that leg, by the entrance the player last came in by (Ocarina's falling tower: seventeen doors read
+  "Exit to the next part", 2026-12-28).
+- **A room a step sends the player into must not ring its way back.** The step's place is the one outside, so its exit counts as the way there: give that
+  exit `area`, not `opensPlace`, and mark who the player came in for (Majora's Moon trials, 2026-12-28). Every map also needs a way out: list those with none and say why.
+- **Every step has a pin, or a written reason it can't,** held by a test for each game. Look for a pin already there before writing the
+  reason; somebody who moves by the day needs one a day (2026-12-28).
+- **A way out to wherever the player came from carries `backTo: 'came-from'`** (MAP-553, sdk 0.52), or a tap only opens its card. A test over
+  every built map holds that each exit worded so has it (2026-12-28).
+- **A door says the name of the map it opens.** Take its label from the maps' own list of names, never a second table: two drifted until "Haunted
+  House" opened "Ghost Hut". Use the name on the game's title card, and list each door that says otherwise with why (2026-12-28).
 - **A hub needs a pin for each way out,** on the level the player stands on there, and Next rings the one that
   leads to its step's world (Demon's Souls, 2026-12-27).
 - **On a phone, a numbered callout goes beside a thin thing, not on it,** or it hides what it numbers
@@ -408,3 +422,41 @@ Anything with a place to move through, a track or a board still gets one.
   is reached or the level allows it. A pin may add `standsFor: ['<location id>', ...]` for places with no pin of their own (a dungeon
   or house): Next or the player there marks this pin (one pin per place on a floor). Castlevania's per-place Whole map floor with `goal` pins is
   unchanged by all of this.
+- **A place with no `opensPlace` or `standsFor` pin is marked for Next only if you say which pin it is.** A step names
+  a place, and the app marks pins, so on a phone the player hunted through a dozen doors for "Cathedral". Give the step a `pinId` and the
+  world map's way in `goal: { locationId, pinId, always: true }` (`plugin/ways-in.ts` in gameslate-ps1). Leave
+  out a place whose step starts somewhere else: a mark there sends the player the wrong way. A step naming
+  two places is two steps (2026-12-29).
+- **Look at each kind of pin on the darkest room, at phone size.** Final Fantasy VII's treasure was dark blue
+  on dark blue: every test passed and nobody could find a chest until each kind had a colour and a shape of its own (2026-12-29).
+- **Two worlds on one set of places: each step says which it means, and the disc proves it.** From that world's door,
+  follow the rooms to the one whose script sets the count the step waits for (`chrono-cross/walkthrough.test.ts` in
+  gameslate-ps1); swap the worlds and the test must fail. A step that could be either marks none. A spot the story
+  renames has several names on the disc: take the one it opens with.
+- **Never show the game's own number for a room.** Call it what its script or doors say (a shop), a door
+  to a nameless one "Doorway"; the floor buttons must differ, so count the rest from 1 within the place.
+  A door's word is never the room's: a ship's bridge was titled "Way out", after the one door that is.
+  Then look for pins on one spot: a door whose room the story picks is several doors in the script. Group by the
+  spot, not by spot and name, and list them over every room of the disc (`doors.disc.test.ts` in gameslate-ps1): a
+  rule keyed by name too left 20 spots with two pins that disagreed (`XG-31`).
+- **A place's late half needs a condition of its own.** A pin held back by its `area` shows once the place's early half
+  was visited: give it the `revealWhen` of the side quest that names it, from one constant (`XG-32`, 2026-12-29).
+- **A mark the game draws by subtracting its colour is drawn from the paper under it,** pixel by pixel: pasted flat, a
+  red pen mark comes out the wrong red and hides the print (Silent Hill, 2026-12-29).
+- **Number pins before leaving any out** (Legend of Mana, 2026-12-29): a player's own tick is kept by the pin's id, and
+  moves to another pin when the numbers shift.
+- **A flag has more than one writer.** Before a step reads one as "done", list every object on the disc that raises it and
+  every one that drops it: an early elevator ride cleared Metroid Prime's hint for the Varia Suit, and Next led past it into
+  the heat (2026-12-29).
+- **Check a route tip against the doors on the disc,** as well as two walkthroughs: a tip began in a room that doesn't lead there.
+- **Next's mark carries the place's name, as Missions says it, never the prize's:** "Go to the Burn Dome" beside "Next: Morph
+  Ball Bomb" is two places to a player, and tells what is there (Metroid Prime, 2026-12-29).
+- **Put a thing's pin on its room's floor, not on the raw spot** (Resident Evil 2, 2026-12-29): on a small map the spot to stand on is often on
+  the wall's line or on another thing's. Go by distance plus a price for each dot too near a wall; taking only well-clear dots
+  sent two pins from a narrow corridor to the far end of an L-shaped room. Hold it with a disc test over every pin, by story.
+- **A paper's or a key's number is named by the program's own list:** read it on the running game before writing "File" on the pins.
+- **A side (left, west) and a thing's name come from the game's own map and program, never from a guide.** Resident Evil 2's laboratory had its
+  passages the wrong way round for the Map, and Next said "Lab Card Key" for what the bag calls "Umbrella Key Card". Two disc tests hold it: each
+  side in the text against the map's own places, each label against the disc's list of names (2026-12-30).
+- **Look at the pins on the map's own colours.** The app's ring for things is blue, and so were the game's rooms: give each pin a `tint`, and a
+  category for each thing a player looks for by itself (herbs apart from bullets, with their own glyphs) (Resident Evil 2, 2026-12-29).

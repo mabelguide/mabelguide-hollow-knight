@@ -57,6 +57,12 @@ person.** Don't play a game by screenshot → input → screenshot. Instead:
    looking in `~/.cache/gameslate-dev/runs/`, where `drive` runs go (2026-12-21). For a picture
    that differs by character, one recipe per character (the select's Right pressed 1 to n times)
    gets every face in a few minutes each.
+   A game's menu may remember the last slot picked, so a recipe moves from that slot, and the "loaded"
+   picture is checked to be the right save before the rest is believed. A copy of a save filled in by hand
+   with movement abilities, set at a bench, takes a blind recipe through many rooms and tests Items against
+   the game's own pages; say in the report that it was filled in (Hollow Knight, 2026-12-29).
+   Before writing a step that uses something, read in the game's files how it is used: a bell to be looked at was
+   struck, and the try was lost. Measure the jump and the walking speed from the first run before planning a climb.
    PS3 lessons (Demon's Souls, 2026-12-14): a shared save is often PFD-encrypted and from another
    region. Decrypt its data files with the game's secure file id (save editors list it), rename
    the folder to the pinned disc's title id with the `PARAM.SFO`'s directory name to match, and
@@ -756,6 +762,10 @@ not deployed yet comes with the plugin build (`GAMESLATE_PLUGINS_DIR` pointing a
    finished save shows what never ticks and what Next still asks for.
 4. Number at most 5 faults, worst first, a cropped picture each: only what stops a player or sends them
    wrong. Fix those and stop; no taste, no polish, no "could be misread".
+   One app run per save: places seen in a late save were named in the early save's next picture, and the judge
+   ranked that as a fault (gameslate-ps1, 2026-12-29).
+   A run on the gaming PC is one script that starts, looks and always stops the game: one left up held another
+   agent's run for 16 minutes (2026-12-29).
 5. Have a fresh agent read the fixes: that day every such read found a real fault in one.
 
 What made its pictures wrong on 2026-12-26:
@@ -772,6 +782,10 @@ may be fixed there and only need a sync.
 
 For values the route doesn't show, drive to them: Luigi Raceway's first row of item boxes is on
 the start straight, so holding A long enough fetches an item to check the held-item read.
+
+**Have a page open before the game is started, and keep it open.** What a player meets in the first seconds shows nowhere else: a raw memory error
+while the emulator starts (Final Fantasy VII), another place's name for six seconds after a save loads (Chrono Trigger). A game whose "Read …?"
+question has never been answered is looked at from that question on, for it is the first thing a player sees (2026-12-30).
 
 ## 6. Record the result
 
