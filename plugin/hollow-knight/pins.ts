@@ -1,4 +1,4 @@
-import { guard, type MapLandmark } from '@gameslate/sdk';
+import { guard, type MapLandmark } from '@mabelguide/sdk';
 import type { Point } from '../unity/scene.js';
 import { need } from '../unity/need.js';
 import { AREAS, type Area, type AreaId } from './areas.js';

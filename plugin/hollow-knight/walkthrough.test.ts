@@ -7,7 +7,7 @@ import {
     goalPinProblems,
     knownGoalPins,
     type GameState,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { need } from '../unity/need.js';
 import { AREAS, type AreaId } from './areas.js';

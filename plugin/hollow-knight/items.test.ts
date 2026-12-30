@@ -6,7 +6,7 @@ import {
     slotItemIds,
     type Catalogue,
     type GameState,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { need } from '../unity/need.js';
 import { BAG_COUNTS, BAG_YESES, CHARM_YESES, ITEM_LAYOUTS, ITEMS, WORN_FIELDS } from './items.js';

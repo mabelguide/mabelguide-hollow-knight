@@ -6,7 +6,7 @@ import {
     spoilerView,
     type CatalogueLayout,
     type GameState,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { hasSideQuests, missionsShown } from './missions.fixtures.js';
 import { need } from '../unity/need.js';

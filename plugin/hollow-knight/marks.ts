@@ -1,4 +1,4 @@
-import { guard, type MapLandmark } from '@gameslate/sdk';
+import { guard, type MapLandmark } from '@mabelguide/sdk';
 import { hashOf } from './hash.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import type { StoryFact } from './story.js';

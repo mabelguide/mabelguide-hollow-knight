@@ -1,4 +1,4 @@
-import { extent } from '@gameslate/sdk';
+import { extent } from '@mabelguide/sdk';
 import type { Point } from '../unity/scene.js';
 import type { Box, MapRoom } from './game-map.js';
 import type { Grid } from './grid.js';

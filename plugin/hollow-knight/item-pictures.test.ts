@@ -6,7 +6,7 @@ import {
     slotIconContrast,
     type AssetOutput,
     type InputFile,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { FakeFolder } from '../unity/game.fixtures.js';
 import { hollowKnightExtractor, PICTURES_ID } from './extractor.js';

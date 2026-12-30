@@ -1,4 +1,4 @@
-import type { Catalogue, CatalogueSlot, Condition } from '@gameslate/sdk';
+import type { Catalogue, CatalogueSlot, Condition } from '@mabelguide/sdk';
 import { setBits } from './bits.js';
 import { PICTURED } from './pictures.js';
 

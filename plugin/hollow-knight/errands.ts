@@ -1,4 +1,4 @@
-import type { Catalogue, Condition } from '@gameslate/sdk';
+import type { Catalogue, Condition } from '@mabelguide/sdk';
 import { isAnyGrubHome, isVisited } from './bits.js';
 import { need } from '../unity/need.js';
 import type { AreaId } from './areas.js';

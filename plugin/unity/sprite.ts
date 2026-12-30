@@ -1,4 +1,4 @@
-import { extent, guard } from '@gameslate/sdk';
+import { extent, guard } from '@mabelguide/sdk';
 import type { ByteReader, ObjectRef } from './byte-reader.js';
 import type { FoundObject } from './game-files.js';
 import type { Point } from './scene.js';

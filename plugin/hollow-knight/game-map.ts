@@ -1,4 +1,4 @@
-import { append, guard } from '@gameslate/sdk';
+import { append, guard } from '@mabelguide/sdk';
 import { componentsOf, fieldsOf, type UnityGame } from '../unity/game-files.js';
 import { need } from '../unity/need.js';
 import { apply, Scene, type Affine, type Point } from '../unity/scene.js';

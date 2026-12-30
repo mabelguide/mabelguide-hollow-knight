@@ -1,4 +1,4 @@
-import type { Condition, Walkthrough } from '@gameslate/sdk';
+import type { Condition, Walkthrough } from '@mabelguide/sdk';
 import type { AreaId } from './areas.js';
 import { hashOf } from './hash.js';
 import { isSo, type StoryFact } from './story.js';

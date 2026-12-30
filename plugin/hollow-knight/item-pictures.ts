@@ -1,4 +1,4 @@
-import { guard, type AssetOutput } from '@gameslate/sdk';
+import { guard, type AssetOutput } from '@mabelguide/sdk';
 import { cropped, cutSprite, Textures } from '../unity/cut-sprite.js';
 import { fieldsOf, type FoundObject, type UnityGame } from '../unity/game-files.js';
 import { need } from '../unity/need.js';

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { GameManifestSchema } from '@gameslate/sdk';
+import { GameManifestSchema } from '@mabelguide/sdk';
 import { expect, it } from 'vitest';
 import { AREAS } from './areas.js';
 import { GAME_ID } from './game-id.js';

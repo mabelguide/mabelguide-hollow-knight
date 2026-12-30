@@ -1,5 +1,5 @@
-import { type AssetOutput, type InputFile } from '@gameslate/sdk';
-import type { AssetExtractor } from '@gameslate/sdk/plugin';
+import { type AssetOutput, type InputFile } from '@mabelguide/sdk';
+import type { AssetExtractor } from '@mabelguide/sdk/plugin';
 import { GAME_MANAGERS, UnityGame } from '../unity/game-files.js';
 import { AREAS, type Area } from './areas.js';
 import { readGameMap, type GameMap } from './game-map.js';

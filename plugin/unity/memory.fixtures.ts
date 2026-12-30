@@ -1,5 +1,5 @@
-import { Bytes, type MonoAnswer, type MonoFound, type MonoQuery } from '@gameslate/sdk';
-import type { GameMemory } from '@gameslate/sdk/plugin';
+import { Bytes, type MonoAnswer, type MonoFound, type MonoQuery } from '@mabelguide/sdk';
+import type { GameMemory } from '@mabelguide/sdk/plugin';
 import { LIST } from './objects.js';
 import { need } from './need.js';
 

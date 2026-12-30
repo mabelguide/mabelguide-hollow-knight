@@ -8,7 +8,7 @@ import {
     type FloorplanDrawingOutput,
     type GameState,
     type MapLandmark,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { need } from '../unity/need.js';
 import { AREAS } from './areas.js';

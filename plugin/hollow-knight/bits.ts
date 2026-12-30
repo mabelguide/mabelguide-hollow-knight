@@ -1,4 +1,4 @@
-import type { Condition } from '@gameslate/sdk';
+import type { Condition } from '@mabelguide/sdk';
 import type { Area } from './areas.js';
 import { AREAS } from './areas.js';
 import { hashOf } from './hash.js';

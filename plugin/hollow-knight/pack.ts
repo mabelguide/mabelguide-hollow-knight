@@ -1,4 +1,4 @@
-import { themeFromSeeds, type Catalogue, type GamePack, type GameState } from '@gameslate/sdk';
+import { themeFromSeeds, type Catalogue, type GamePack, type GameState } from '@mabelguide/sdk';
 import { FLAG_SETS } from './bits.js';
 import { ERRANDS, ERRAND_SECTIONS } from './errands.js';
 import { GAME_ID } from './game-id.js';

@@ -1,4 +1,4 @@
-import type { InputFile } from '@gameslate/sdk';
+import type { InputFile } from '@mabelguide/sdk';
 import type { ByteReader, ObjectRef } from './byte-reader.js';
 import { need } from './need.js';
 import { CLASS, SerializedFile, type FileStore } from './serialized-file.js';
