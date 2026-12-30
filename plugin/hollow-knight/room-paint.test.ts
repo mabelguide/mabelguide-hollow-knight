@@ -1,4 +1,4 @@
-import { wasmModule } from '@gameslate/sdk/plugin';
+import { wasmModule } from '@mabelguide/sdk/plugin';
 import { describe, expect, it } from 'vitest';
 import type { Picture } from '../unity/cut-sprite.js';
 import { UnityGame } from '../unity/game-files.js';

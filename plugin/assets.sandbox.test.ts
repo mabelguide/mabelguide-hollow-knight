@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { buildPlugin } from '@gameslate/sdk/build';
-import { AssetSandbox, InputSet, loadQuickJs, readPluginManifest } from '@gameslate/sdk/host';
+import { buildPlugin } from '@mabelguide/sdk/build';
+import { AssetSandbox, InputSet, loadQuickJs, readPluginManifest } from '@mabelguide/sdk/host';
 import { expect, it } from 'vitest';
 import { AREAS } from './hollow-knight/areas.js';
 import { PICTURES_ID } from './hollow-knight/extractor.js';
@@ -12,7 +12,7 @@ import { ROOM_PARTS } from './hollow-knight/room-pictures.js';
 import { fakeWorld } from './hollow-knight/world.fixtures.js';
 
 /* Building the bundle and starting the sandbox ran past vitest's 5 s default under load in
- * gameslate-n64 (2026-12-06): this test gets room for its own work. */
+ * mabelguide-n64 (2026-12-06): this test gets room for its own work. */
 const BUILD_AND_SANDBOX_TIMEOUT_MS = 60_000;
 /* A clock that never moves: this test isn't about the sandbox's time budgets. */
 const stillClock = (): number => 0;

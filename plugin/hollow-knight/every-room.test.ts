@@ -7,7 +7,7 @@ import {
     knownGoalPins,
     type InputFile,
     type LocationMeta,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { Textures } from '../unity/cut-sprite.js';
 import { fieldsOf, UnityGame } from '../unity/game-files.js';

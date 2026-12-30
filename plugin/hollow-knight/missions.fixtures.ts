@@ -17,7 +17,7 @@ import {
     type GameState,
     type LocationMeta,
     type SpoilerLevel,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { need } from '../unity/need.js';
 import { AREAS } from './areas.js';
 import { isReached } from './bits.js';

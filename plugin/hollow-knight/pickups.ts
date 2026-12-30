@@ -1,4 +1,4 @@
-import { guard, type Condition } from '@gameslate/sdk';
+import { guard, type Condition } from '@mabelguide/sdk';
 import { need } from '../unity/need.js';
 import { hasBit, setBits } from './bits.js';
 import { findRoom } from './rooms.js';

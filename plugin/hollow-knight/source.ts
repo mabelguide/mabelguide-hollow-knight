@@ -1,5 +1,5 @@
-import type { GamePhase, GameState, Position3D } from '@gameslate/sdk';
-import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
+import type { GamePhase, GameState, Position3D } from '@mabelguide/sdk';
+import type { GameMemory, GamePlugin } from '@mabelguide/sdk/plugin';
 import { finished, Steady, type Look } from '../unity/steady.js';
 import {
     areaBits,
@@ -33,7 +33,7 @@ import {
 
 /*
  * Follows the running game (running.ts). While it can't be read, whether it is still starting or
- * its Mono is one GameSlate doesn't know, the maps still open and nothing is claimed.
+ * its Mono is one Mabel doesn't know, the maps still open and nothing is claimed.
  */
 
 /* a place no map has: nothing opens by itself */

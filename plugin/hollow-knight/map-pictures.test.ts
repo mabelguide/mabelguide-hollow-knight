@@ -4,7 +4,7 @@ import {
     type AssetOutput,
     type GameState,
     type LocationMeta,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import type { Picture } from '../unity/cut-sprite.js';
 import { need } from '../unity/need.js';

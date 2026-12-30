@@ -6,7 +6,7 @@ import {
     type MapLandmark,
     type MapLayer,
     type SharedLayer,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { UnityGame } from '../unity/game-files.js';
 import { need } from '../unity/need.js';
 import type { Point } from '../unity/scene.js';

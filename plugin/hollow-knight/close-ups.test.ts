@@ -1,4 +1,4 @@
-import type { AssetOutput, LocationMeta } from '@gameslate/sdk';
+import type { AssetOutput, LocationMeta } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { need } from '../unity/need.js';

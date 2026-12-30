@@ -43,7 +43,7 @@ describe('the WebAssembly module', () => {
         const imports = WebAssembly.Module.imports(await WebAssembly.compile(made.slice()));
         expect(imports.map(i => `${i.module}.${i.name}`).sort()).toEqual([
             'env.memory',
-            'gameslate.input_read',
+            'mabel.input_read',
         ]);
     });
 
@@ -54,7 +54,7 @@ describe('the WebAssembly module', () => {
     });
 
     /* GitHub's checkout has no node_modules: `yarn node` finds the compiler there, a bare `node` doesn't.
-     * It passed on every machine of ours and stopped the release of gameslate-shipofharkinian v0.8.34. */
+     * It passed on every machine of ours and stopped the release of mabelguide-shipofharkinian v0.8.34. */
     it('is checked by the release through yarn, never by a bare node', () => {
         const dir = path.join(import.meta.dirname, '../.github/workflows');
         const calls = fs
@@ -66,8 +66,9 @@ describe('the WebAssembly module', () => {
                         .match(/(?:yarn )?\bnode tools\/\S+/g) ?? [],
             );
         expect(calls).toContain('yarn node tools/build-wasm.mjs');
-        /* imports node's own modules only, so it needs no yarn; the same line in every plugin repo's audit */
-        const NEEDS_NO_PACKAGES = 'node tools/audit-sync.mjs';
-        expect(calls.filter(c => !c.startsWith('yarn ') && c !== NEEDS_NO_PACKAGES)).toEqual([]);
+        /* these import node's own modules only, so they need no yarn */
+        const NEED_NO_PACKAGES = ['node tools/audit-sync.mjs', 'node tools/release-page.mjs'];
+        const bare = calls.filter(c => !c.startsWith('yarn '));
+        expect(bare.filter(c => !NEED_NO_PACKAGES.includes(c))).toEqual([]);
     });
 });

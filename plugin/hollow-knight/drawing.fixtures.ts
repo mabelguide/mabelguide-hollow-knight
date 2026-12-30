@@ -1,4 +1,4 @@
-import { guardNotNull, type FloorplanDrawingOutput, type LocationMeta } from '@gameslate/sdk';
+import { guardNotNull, type FloorplanDrawingOutput, type LocationMeta } from '@mabelguide/sdk';
 import { need } from '../unity/need.js';
 import type { Point } from '../unity/scene.js';
 

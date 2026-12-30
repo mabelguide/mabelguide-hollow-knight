@@ -7,7 +7,7 @@
  * is read back checked. Colours are 32-bit floats, 0 to 1, each times its own alpha, the top row first.
  */
 
-@external("gameslate", "input_read")
+@external("mabel", "input_read")
 declare function input_read(handle: i32, offset: i64, length: i32, ptr: i32): void;
 
 /* the answers (PAINT_FAULTS in room-paint.ts) */

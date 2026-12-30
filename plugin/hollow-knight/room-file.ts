@@ -1,4 +1,4 @@
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import { fieldsOf, type UnityGame } from '../unity/game-files.js';
 import { need } from '../unity/need.js';
 import { Scene, type Collider, type Point } from '../unity/scene.js';

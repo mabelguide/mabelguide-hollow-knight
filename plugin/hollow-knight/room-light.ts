@@ -1,4 +1,4 @@
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import type { ByteReader } from '../unity/byte-reader.js';
 import { fieldsOf, type UnityGame } from '../unity/game-files.js';
 import type { SerializedFile } from '../unity/serialized-file.js';

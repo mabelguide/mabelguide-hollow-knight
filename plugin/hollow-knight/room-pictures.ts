@@ -1,4 +1,4 @@
-import { guard, type AssetDescriptor, type AssetOutput } from '@gameslate/sdk';
+import { guard, type AssetDescriptor, type AssetOutput } from '@mabelguide/sdk';
 import type { Picture } from '../unity/cut-sprite.js';
 import type { UnityGame } from '../unity/game-files.js';
 import { Scene } from '../unity/scene.js';

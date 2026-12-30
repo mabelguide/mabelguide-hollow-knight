@@ -1,6 +1,6 @@
 # Hollow Knight
 
-<!-- gameslate:game-support:start -->
+<!-- mabel:game-support:start -->
 
 | Game | Builds | Map & Layers | Camera | Live on Map | Pins & Wayfind | Inventory & Missions | Ref & AI |
 |---|---|---|---|---|---|---|---|
@@ -10,7 +10,7 @@
 
 Map 13 of 32, Items 5 of 9, Missions 4 of 8, Manual 0 of 14, Chat 0 of 3
 
-<!-- gameslate:game-support:end -->
+<!-- mabel:game-support:end -->
 
 ## Builds & Asset Extraction
 

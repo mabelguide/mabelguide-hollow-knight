@@ -1,4 +1,4 @@
-import { extent, type Condition } from '@gameslate/sdk';
+import { extent, type Condition } from '@mabelguide/sdk';
 import type { Point } from '../unity/scene.js';
 import { isBroken, isVisited } from './bits.js';
 import { fitPart, onMap, partShown, put, usedPart, type Fit } from './frame.js';

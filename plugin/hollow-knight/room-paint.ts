@@ -1,5 +1,5 @@
-import { guard } from '@gameslate/sdk';
-import type { WasmModule } from '@gameslate/sdk/plugin';
+import { guard } from '@mabelguide/sdk';
+import type { WasmModule } from '@mabelguide/sdk/plugin';
 import type { FoundObject, UnityGame } from '../unity/game-files.js';
 import { need } from '../unity/need.js';
 import { Atlases, type OnSheet, type Picture } from '../unity/cut-sprite.js';

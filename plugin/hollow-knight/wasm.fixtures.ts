@@ -1,10 +1,10 @@
-import type { InputFile } from '@gameslate/sdk';
+import type { InputFile } from '@mabelguide/sdk';
 import {
     ASSET_LIMITS,
     assetWasmFunctions,
     BytesInputSet,
     WasmInstances,
-} from '@gameslate/sdk/host';
+} from '@mabelguide/sdk/host';
 import { compileModule, MODULE } from '../../tools/build-wasm.mjs';
 
 /* The plugin's WebAssembly outside the sandbox: compiled from its source, and run by the core's own

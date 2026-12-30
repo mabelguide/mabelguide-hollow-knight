@@ -1,4 +1,4 @@
-import { luminance, mixColours } from '@gameslate/sdk';
+import { luminance, mixColours } from '@mabelguide/sdk';
 import { need } from '../unity/need.js';
 import type { AreaId } from './areas.js';
 

@@ -1,4 +1,4 @@
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import { ByteReader, utf8, type ObjectRef } from './byte-reader.js';
 import { fieldsOf } from './game-files.js';
 import type { SerializedFile } from './serialized-file.js';

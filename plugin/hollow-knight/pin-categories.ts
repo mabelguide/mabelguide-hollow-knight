@@ -1,4 +1,4 @@
-import type { PinCategory } from '@gameslate/sdk';
+import type { PinCategory } from '@mabelguide/sdk';
 
 export const PIN_CATEGORIES = {
     benches: 'benches',

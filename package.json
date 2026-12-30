@@ -1,6 +1,6 @@
 {
   "name": "mabelguide-hollow-knight",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "license": "GPL-3.0-or-later",
@@ -10,9 +10,9 @@
     "lint:caps": "node tools/lint-caps.mjs",
     "test": "yarn build:wasm && vitest run",
     "build:wasm": "node tools/build-wasm.mjs",
-    "build": "yarn build:wasm && gameslate-plugin build plugin --out dist/hollow-knight --tested-with 2.3.0",
-    "validate": "gameslate-plugin validate dist/hollow-knight",
-    "support": "gameslate-plugin support plugin --built dist/hollow-knight",
+    "build": "yarn build:wasm && mabel-plugin build plugin --out dist/hollow-knight --tested-with 2.3.0",
+    "validate": "mabel-plugin validate dist/hollow-knight",
+    "support": "mabel-plugin support plugin --built dist/hollow-knight",
     "check": "node tools/wait-for-quiet.mjs -- yarn run check:run",
     "check:run": "yarn typecheck && yarn lint:caps && yarn test && yarn build && node tools/build-wasm.mjs --check dist/hollow-knight && yarn validate && yarn support",
     "check-and-commit": "node tools/check-and-commit.mjs",
@@ -21,7 +21,7 @@
     "postinstall": "git config core.hooksPath .githooks"
   },
   "dependencies": {
-    "@gameslate/sdk": "^0.55.0"
+    "@mabelguide/sdk": "^0.58.0"
   },
   "devDependencies": {
     "@eslint/js": "^9",

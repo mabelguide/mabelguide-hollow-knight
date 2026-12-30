@@ -1,4 +1,4 @@
-import { guard, mixColours, type FloorplanDrawingOutput } from '@gameslate/sdk';
+import { guard, mixColours, type FloorplanDrawingOutput } from '@mabelguide/sdk';
 import { cutSprite, type Picture, type Textures } from '../unity/cut-sprite.js';
 import type { Point } from '../unity/scene.js';
 import { need } from '../unity/need.js';
