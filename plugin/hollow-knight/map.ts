@@ -9,7 +9,7 @@ import {
 } from '@mabelguide/sdk';
 import type { UnityGame } from '../unity/game-files.js';
 import { need } from '../unity/need.js';
-import type { Point } from '../unity/scene.js';
+import { Scene, type Point } from '../unity/scene.js';
 import { AREAS, type Area } from './areas.js';
 import {
     hasBit,
@@ -26,6 +26,9 @@ import type { GameMap } from './game-map.js';
 import { roomKey } from './hash.js';
 import { opensInOutline } from './outline-first.js';
 import { closeUpOf } from './close-ups.js';
+import { coveredGround } from './covered-ground.js';
+import { coversOf } from './covers.js';
+import { firstLook } from './first-look.js';
 import { boxesOf, laidIn, pieceKey, type Drawings } from './map-pictures.js';
 import type { Picture } from '../unity/cut-sprite.js';
 import { hiddenPickups, pinIn, pinsOf, stepPins, toWorld } from './pins.js';
@@ -76,10 +79,30 @@ export interface AreaMap {
 }
 
 /* Kept once drawn: the same rooms are asked for by the area's map and by its picture. */
-export function planArea(game: UnityGame, map: GameMap, area: Area): RoomPlan[] {
+export const planArea = (game: UnityGame, map: GameMap, area: Area): RoomPlan[] =>
+    planRooms(game, map, area, plan => plan);
+
+/** And with what is kept covered, which only the area's own map says. */
+export const planCovered = (game: UnityGame, map: GameMap, area: Area): CoveredPlan[] =>
+    planRooms(game, map, area, (plan, scene) => {
+        const covers = coversOf(game, scene, firstLook(game, scene));
+        return { ...plan, covered: coveredGround(plan, covers) };
+    });
+
+/* a room's scene is big: each is let go before the next is read */
+function planRooms<Plan>(
+    game: UnityGame,
+    map: GameMap,
+    area: Area,
+    withScene: (plan: RoomPlan, scene: Scene) => Plan,
+): Plan[] {
     const rooms = map.rooms.filter(r => r.area === area.id);
     guard(rooms.length > 0, () => `the game's map has no ${area.name}`);
-    return rooms.map(room => planRoom(room, readRoomFile(game, room.scene, spotsIn(room.scene))));
+    return rooms.map(room => {
+        const scene = new Scene(game.scene(room.scene));
+        const file = readRoomFile(game, room.scene, spotsIn(room.scene), scene);
+        return withScene(planRoom(room, file), scene);
+    });
 }
 
 /* what the story's steps look for in a room, but for its doors, which are read anyway */
