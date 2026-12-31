@@ -35,6 +35,8 @@ export interface RoomPlan {
     }>;
     /** which hidden place a point stands in, null for the open room */
     readonly pocketAt: (at: Point) => number | null;
+    /** the open ground nearest a point; the point itself in a room with none */
+    readonly openAt: (at: Point) => Point;
     readonly ways: readonly WayOut[];
     readonly things: readonly Thing[];
     /** what the story's steps send the player to here */
@@ -78,6 +80,7 @@ export function planRoom(room: MapRoom, file: RoomFile): RoomPlan {
             lines: outlinesOf(grid, c => c === cell, TRUE),
         })),
         pocketAt: pocketIn(grid, pockets),
+        openAt: at => openNearest(grid, at),
         ways,
         things: file.things,
         spots: file.spots,
@@ -171,8 +174,10 @@ export const isPlaceFound = (
 });
 
 /** From the room's own world to a paper. */
-export const fitOf = ({ part, room }: Pick<RoomPlan, 'part' | 'room'>, paper: Fit): Fit =>
-    fitPart(part, room.box, paper);
+export const fitOf = (
+    { part, room }: { readonly part: Box; readonly room: { readonly box: Box } },
+    paper: Fit,
+): Fit => fitPart(part, room.box, paper);
 
 const DECIMALS = 10;
 const number = (n: number): string => String(Math.round(n * DECIMALS) / DECIMALS);

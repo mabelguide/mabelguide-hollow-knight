@@ -22,15 +22,14 @@ import {
 } from './bits.js';
 import { AREA_COLOURS, DOOR, LINK } from './colours.js';
 import { paperFor, put, takeBack, type Fit } from './frame.js';
-import type { GameMap } from './game-map.js';
+import type { GameMap, MapRoom } from './game-map.js';
 import { roomKey } from './hash.js';
-import { opensInOutline } from './outline-first.js';
 import { closeUpOf } from './close-ups.js';
 import { coveredGround } from './covered-ground.js';
 import { coversOf } from './covers.js';
 import { firstLook } from './first-look.js';
+import type { FloorPicture, OpenRoom, Paper } from './floor-picture.js';
 import { boxesOf, laidIn, pieceKey, type Drawings } from './map-pictures.js';
-import type { Picture } from '../unity/cut-sprite.js';
 import { hiddenPickups, pinIn, pinsOf, stepPins, toWorld } from './pins.js';
 import {
     coveredKey,
@@ -78,39 +77,48 @@ export interface AreaMap {
     readonly locations: ReadonlyArray<{ readonly id: string; readonly location: LocationMeta }>;
 }
 
-/* Kept once drawn: the same rooms are asked for by the area's map and by its picture. */
-export const planArea = (game: UnityGame, map: GameMap, area: Area): RoomPlan[] =>
-    planRooms(game, map, area, plan => plan);
+export function roomsIn(map: GameMap, area: Area): MapRoom[] {
+    const rooms = map.rooms.filter(r => r.area === area.id);
+    guard(rooms.length > 0, () => `the game's map has no ${area.name}`);
+    return rooms;
+}
 
-/** And with what is kept covered, which only the area's own map says. */
-export const planCovered = (game: UnityGame, map: GameMap, area: Area): CoveredPlan[] =>
-    planRooms(game, map, area, (plan, scene) => {
+/** An area's rooms, `known` if they were planned before; `floor` is given each as it is read. A room's
+ * scene is big: each is let go before the next is read. */
+export function planArea(
+    game: UnityGame,
+    rooms: readonly MapRoom[],
+    floor: Pick<FloorPicture, 'add'> | null = null,
+    known?: readonly CoveredPlan[],
+): CoveredPlan[] {
+    if (known && !floor) return [...known];
+    return rooms.map((room, n) => {
+        const scene = new Scene(game.scene(room.scene));
+        const plan =
+            known?.[n] ??
+            planRoom(room, readRoomFile(game, room.scene, spotsIn(room.scene), scene));
         try {
-            const covers = coversOf(game, scene, firstLook(game, scene));
-            return { ...plan, covered: coveredGround(plan, covers) };
+            const open = { scene, first: firstLook(game, scene) };
+            const covered = withCovers(game, plan, open);
+            floor?.add(covered, open);
+            return covered;
         } catch {
             /* this room goes without its picture, and the area keeps its map. There is no log to write
-             * to here: the room's own part of the build reads the same covers and fails with why, which
-             * the build's report says */
+             * to here: the room's own part of the build reads the same and fails with why, which the
+             * build's report says */
             return { ...plan, covered: null };
         }
     });
-
-/* a room's scene is big: each is let go before the next is read */
-function planRooms<Plan>(
-    game: UnityGame,
-    map: GameMap,
-    area: Area,
-    withScene: (plan: RoomPlan, scene: Scene) => Plan,
-): Plan[] {
-    const rooms = map.rooms.filter(r => r.area === area.id);
-    guard(rooms.length > 0, () => `the game's map has no ${area.name}`);
-    return rooms.map(room => {
-        const scene = new Scene(game.scene(room.scene));
-        const file = readRoomFile(game, room.scene, spotsIn(room.scene), scene);
-        return withScene(planRoom(room, file), scene);
-    });
 }
+
+const withCovers = (
+    game: UnityGame,
+    plan: RoomPlan | CoveredPlan,
+    { scene, first }: OpenRoom,
+): CoveredPlan =>
+    'covered' in plan
+        ? plan
+        : { ...plan, covered: coveredGround(plan, coversOf(game, scene, first)) };
 
 /* what the story's steps look for in a room, but for its doors, which are read anyway */
 const DOOR_NAME = /^(left|right|top|bot|door)/;
@@ -126,12 +134,7 @@ function layerOf(
     return { ...paint, paths: drawn.map(r => r.path), cells: drawn.map(r => r.cell) };
 }
 
-function drawingOf(
-    plans: readonly RoomPlan[],
-    area: Area,
-    paper: ReturnType<typeof paperFor>,
-    drawings: Drawings,
-) {
+function drawingOf(plans: readonly RoomPlan[], area: Area, paper: Paper, shapes: Layer | null) {
     const { ground, line } = AREA_COLOURS[area.id];
     const wall = { stroke: line, strokeWidth: WALL_WIDTH, lineCap: 'round' } as const;
     const fill = { fill: ground, fillRule: 'evenodd' } as const;
@@ -182,7 +185,7 @@ function drawingOf(
         height: paper.height,
         layers: [
             ...layers.filter(l => l.paths.length > 0),
-            drawings.shapes(laidIn(plans), paper.fit),
+            ...(shapes ? [shapes] : []),
         ],
     };
 }
@@ -244,7 +247,7 @@ const secret = (plans: readonly RoomPlan[]): Record<string, Condition> =>
         ]),
     );
 
-/* cells that draw nothing but a picture close up: the flat drawings are as the game's own map is */
+/* cells that are only in the pictures: the outlines say nothing of what is covered */
 const coveredPlaces = (plans: readonly CoveredPlan[]): When[] =>
     plans.flatMap(plan =>
         (plan.covered?.places ?? []).map((place, n): When => [
@@ -273,17 +276,19 @@ const LONGEST = 3072;
 const scaleOf = ({ width, height }: { width: number; height: number }, most: number): number =>
     Math.min(most, LONGEST / Math.max(width, height));
 
-const paperOf = (plans: readonly RoomPlan[], size: { perUnit: number; margin: number }) =>
-    paperFor([...plans.map(p => p.shown), ...boxesOf(laidIn(plans))], size);
+/* known before any room is read, so that each can be painted while its scene is open: every room is
+ * drawn inside its box on the game's map (every-room.test.ts, on the real files) */
+const paperOf = (rooms: readonly MapRoom[], size: { perUnit: number; margin: number }) =>
+    paperFor(boxesOf(laidIn(rooms)), size);
 
-export function paintArea(plans: readonly RoomPlan[], drawings: Drawings): Picture {
-    const paper = paperOf(plans, AREA_PAPER);
-    return drawings.paint(laidIn(plans), paper, scaleOf(paper, 1));
+/** A map's paper, and the pixels of its picture to one of the paper's units. */
+export interface Sheet {
+    readonly paper: Paper;
+    readonly scale: number;
 }
-export function paintWhole(plans: readonly RoomPlan[], drawings: Drawings): Picture {
-    const paper = paperOf(plans, WHOLE_PAPER);
-    return drawings.paint(laidIn(plans), paper, scaleOf(paper, 2));
-}
+const sheetOf = (paper: Paper, most: number): Sheet => ({ paper, scale: scaleOf(paper, most) });
+export const areaSheet = (rooms: readonly MapRoom[]) => sheetOf(paperOf(rooms, AREA_PAPER), 1);
+export const wholeSheet = (rooms: readonly MapRoom[]) => sheetOf(paperOf(rooms, WHOLE_PAPER), 2);
 
 /** What a room is called, and when that name is known. */
 function calledIn(area: Area, room?: RoomRow): { name: string; reachedWhen: Condition } {
@@ -293,17 +298,17 @@ function calledIn(area: Area, room?: RoomRow): { name: string; reachedWhen: Cond
         : { name: area.name, reachedWhen: isReached(area) };
 }
 
+/** `shapes`: what of its picture is each cell's, null with no pictures of the rooms. */
 export function buildAreaMap(
-    plans: readonly CoveredPlan[],
-    map: GameMap,
-    area: Area,
+    { plans, map, area }: { plans: readonly CoveredPlan[]; map: GameMap; area: Area },
+    paper: Paper,
     drawings: Drawings,
+    shapes: Layer | null,
 ): AreaMap {
-    const paper = paperOf(plans, AREA_PAPER);
     const own = <T extends { readonly area: Area }>(all: readonly T[]) =>
         all.filter(m => m.area.id === area.id);
     const pins = pinsOf(plans, { marks: own(map.marks), grubs: own(map.grubs) }, paper.fit);
-    const closeUp = closeUpOf(plans, paper.fit, drawings);
+    const closeUp = shapes && closeUpOf(plans, paper.fit, drawings);
     const secretWhen = {
         ...secret(plans),
         ...Object.fromEntries([...coveredPlaces(plans), ...hiddenPickups(plans)]),
@@ -326,14 +331,13 @@ export function buildAreaMap(
                         levels: [WORLD, name],
                         priority: 0,
                         rooms: [],
-                        ...(opensInOutline(area.id) ? { opensAs: 'outline' as const } : {}),
                         svg: `maps/${area.id}.svg`,
                         affine: affineOf(fit),
                         headingOffsetDeg: 0,
                         headingSign: 1,
                         landmarks: [...cornersOf(paper, fit), ...pins.map(p => pinIn(p, fit))],
                         exploredWhen: explored(plans),
-                        closeUp,
+                        ...(closeUp ? { closeUp } : {}),
                         ...(Object.keys(secretWhen).length > 0 ? { secretWhen } : {}),
                     },
                 ],
@@ -342,7 +346,7 @@ export function buildAreaMap(
     };
     return {
         area,
-        drawing: drawingOf(plans, area, paper, drawings),
+        drawing: drawingOf(plans, area, paper, shapes),
         locations: [
             { id: area.id, location: locationWith(paper.fit) },
             ...plans.map(plan => ({
@@ -359,14 +363,14 @@ const WHOLE_PAPER = { perUnit: 40, margin: 40 };
 const WHOLE_WALL_WIDTH = 0.75;
 
 export function buildWholeMap(
-    areas: ReadonlyArray<readonly [Area, readonly RoomPlan[]]>,
-    drawings: Drawings,
+    areas: ReadonlyArray<readonly [Area, readonly CoveredPlan[]]>,
+    paper: Paper,
+    shapes: Layer | null,
 ): {
     drawing: FloorplanDrawingOutput;
     layer: SharedLayer;
 } {
     const plans = areas.flatMap(([, own]) => own);
-    const paper = paperOf(plans, WHOLE_PAPER);
     const layers = areas.flatMap(([area, own]): Layer[] => {
         const { ground, line } = AREA_COLOURS[area.id];
         const each = (path: (plan: RoomPlan, fit: Fit) => string) =>
@@ -389,7 +393,7 @@ export function buildWholeMap(
         drawing: {
             width: paper.width,
             height: paper.height,
-            layers: [...layers, drawings.shapes(laidIn(plans), paper.fit)],
+            layers: [...layers, ...(shapes ? [shapes] : [])],
         },
         layer: {
             id: WHOLE_MAP_ID,
@@ -408,7 +412,7 @@ export function buildWholeMap(
                 ...stepPins(plans, paper.fit).map(p => pinIn(p, paper.fit)),
             ],
             exploredWhen: explored(plans),
-            secretWhen: secret(plans),
+            secretWhen: { ...secret(plans), ...Object.fromEntries(coveredPlaces(plans)) },
         },
     };
 }

@@ -344,6 +344,7 @@ export const texture = (
     [width, height]: Point,
     format: number,
     { offset, size }: { readonly offset: number; readonly size: number },
+    file = 'resources.assets.resS',
 ): ByteWriter =>
     new ByteWriter()
         .string('a texture')
@@ -353,7 +354,7 @@ export const texture = (
         .i32(0, 0)
         .i64(offset)
         .i32(size)
-        .string('archive:/resources.assets.resS');
+        .string(`archive:/${file}`);
 
 export interface FakeLook {
     /** a material, by its id in the same file */

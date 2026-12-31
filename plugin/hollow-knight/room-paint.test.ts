@@ -273,6 +273,101 @@ describe('a room’s picture (HK-57)', () => {
         }
     });
 
+    it.each([
+        ['plain', RGBA32],
+        ['packed', DXT5],
+    ])('HK-57: has a sprite from the middle of a big %s sheet, read in several pieces', async (_, format) => {
+        const [side, from, size] = [300, 100, 100];
+        /* its red says how far across a square of four pixels is, its green how far up */
+        const redOf = (x: number) => (x >> 2) % 32;
+        const greenOf = (y: number) => (y >> 2) % 64;
+        const pixel = (x: number, y: number) => [redOf(x) << 3, greenOf(y) << 2, 0, 255];
+        const block = (x: number, y: number) => {
+            const colour = (redOf(x) << 11) | (greenOf(y) << 5);
+            return [255, 255, 0, 0, 0, 0, 0, 0, colour & 255, colour >> 8, 0, 0, 0, 0, 0, 0];
+        };
+        const [step, bytesAt] = format === RGBA32 ? [1, pixel] : [4, block];
+        const bytes: number[] = [];
+        for (let y = 0; y < side; y += step)
+            for (let x = 0; x < side; x += step) for (const v of bytesAt(x, y)) bytes.push(v);
+        const folder = new FakeFolder();
+        folder.stream([1, 2, 3, 4]);
+        const at = folder.stream(bytes);
+        const sheet = folder.resources.object(CLASS.texture, texture([side, side], format, at));
+        const place = { texture: sheet, from: [from, from] as const };
+        const half = size / 2;
+        const id = folder.resources.object(
+            CLASS.sprite,
+            sprite('a part', [size / 10, size / 10], [half, half], place),
+        );
+        const game = new UnityGame(await wasmInputs(folder.files()));
+        const picture = new RoomPainter(game, wasmModule(MODULE)).paint({
+            ...ROOM,
+            pieces: [
+                {
+                    ...PIECE,
+                    at: { ...PIECE.at, a: 40 / size, d: 40 / size },
+                    sprite: { file: game.file('resources.assets'), id },
+                },
+            ],
+        });
+        for (let y = from + 10; y < from + size - 8; y += 4)
+            for (let x = from + 10; x < from + size - 8; x += 4) {
+                const spot = [((x - from) / size) * 4, ((y - from) / size) * 4] as const;
+                const [red = 0, green = 0] = inkAt(picture, spot);
+                expect(Math.abs(red / 8 - redOf(x)), `${x},${y}`).toBeLessThan(1.5);
+                expect(Math.abs(green / 4 - greenOf(y)), `${x},${y}`).toBeLessThan(1.5);
+            }
+    });
+
+    it('HK-57: lets go first of what is cut from the file least of whose reads are spent', async () => {
+        const folder = new FakeFolder();
+        /* one read of this is over a tenth of what may be read of its file */
+        const side = 1700;
+        const bigFile = 'sharedassets0.assets.resS';
+        const big = new Uint8Array(side * side * 4).fill(255);
+        const spriteOf = (width: number, stream: { offset: number; size: number }, file?: string) => {
+            const sheet = folder.resources.object(
+                CLASS.texture,
+                texture([width, width], RGBA32, stream, file),
+            );
+            const place = { texture: sheet, from: [0, 0] as const };
+            const about = [width / 2, width / 2] as const;
+            const drawn = sprite('one', [width / 10, width / 10], about, place);
+            return folder.resources.object(CLASS.sprite, drawn);
+        };
+        const often = spriteOf(side, { offset: 0, size: big.length }, bigFile);
+        const small = [1, 2].map(n => spriteOf(4, folder.stream(new Uint8Array(64).fill(n * 90))));
+        const inputs = await wasmInputs(new Map([...folder.files(), [bigFile, big]]));
+        const game = new UnityGame(inputs);
+        const module = wasmModule(MODULE);
+        const read: number[] = [];
+        const counted: typeof module = {
+            ...module,
+            call: (fn, ...args) => {
+                if (fn === 'tile') read.push(args[0] ?? -1);
+                return module.call(fn, ...args);
+            },
+            read: (at, length) => module.read(at, length),
+            write: (at, bytes) => {
+                module.write(at, bytes);
+            },
+        };
+        /* room for the big one and one of the others */
+        const painter = new RoomPainter(game, counted, big.length + 64);
+        const paintOne = (id: number) => {
+            const sprite = { file: game.file('resources.assets'), id };
+            painter.paint({ ...ROOM, pieces: [{ ...PIECE, sprite }] });
+        };
+        const [one, other] = [need(small[0], 'one'), need(small[1], 'another')];
+        paintOne(often);
+        const tiles = read.length;
+        expect(tiles).toBe(Math.ceil(side / 128) ** 2);
+        for (const id of [one, other, often, one, often]) paintOne(id);
+        /* the small ones, read again as each is wanted, and none of the big one's */
+        expect(read.slice(tiles)).toEqual([1, 2, 1]);
+    });
+
     it('HK-57: is the same whatever was painted before it, with room for only some of the textures', async () => {
         const folder = new FakeFolder();
         /* one packed block each: solid, its red in five bits */

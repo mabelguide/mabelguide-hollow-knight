@@ -9,15 +9,17 @@ import {
     areaById,
     buildAreaMap,
     buildWholeMap,
-    paintArea,
-    paintWhole,
+    areaSheet,
     planArea,
-    planCovered,
+    roomsIn,
+    wholeSheet,
+    type Sheet,
     WHOLE_MAP_ID,
 } from './map.js';
 import { Drawings } from './map-pictures.js';
-import { Textures, type Picture } from '../unity/cut-sprite.js';
-import type { RoomPlan } from './room-drawing.js';
+import { Textures } from '../unity/cut-sprite.js';
+import { FloorPicture } from './floor-picture.js';
+import type { CoveredPlan } from './room-drawing.js';
 import { MODULE, RoomPainter } from './room-paint.js';
 import { buildRoomPictures, ROOM_PARTS } from './room-pictures.js';
 import { ROOMS } from './rooms.js';
@@ -32,10 +34,12 @@ class Source {
     readonly game: UnityGame;
     readonly drawings: Drawings;
     private map: GameMap | undefined;
-    private painter: RoomPainter | undefined;
-    private readonly plans = new Map<string, RoomPlan[]>();
+    private ownPainter: RoomPainter | undefined;
+    private readonly plans = new Map<string, CoveredPlan[]>();
+    private readonly hasRooms: boolean;
 
     constructor(inputs: readonly InputFile[]) {
+        this.hasRooms = has(inputs, ROOM_PIXELS);
         this.game = new UnityGame(inputs);
         this.drawings = new Drawings(new Textures(this.game));
     }
@@ -45,43 +49,59 @@ class Source {
         return this.map;
     }
 
+    private get painter(): RoomPainter {
+        this.ownPainter ??= new RoomPainter(this.game, wasmModule(MODULE));
+        return this.ownPainter;
+    }
+
+    /** A map's picture, to be made as its rooms are read: null for a folder without their pixels. */
+    floor(id: string, { paper, scale }: Sheet): FloorPicture | null {
+        const { game, drawings } = this;
+        if (!this.hasRooms) return null;
+        return new FloorPicture({ game, drawings, painter: this.painter }, id, paper, scale);
+    }
+
     buildRoom(scene: string): AssetOutput[] {
-        this.painter ??= new RoomPainter(this.game, wasmModule(MODULE));
         const rooms = this.gameMap.rooms.filter(r => r.scene === scene);
         return buildRoomPictures(this.game, rooms, this.drawings, this.painter);
     }
 
-    plan(area: Area): RoomPlan[] {
-        const held = this.plans.get(area.id) ?? planArea(this.game, this.gameMap, area);
-        this.plans.set(area.id, held);
-        return held;
+    /** Kept: the same rooms are asked for by their area's map and by the whole one. */
+    plan(area: Area, floor: FloorPicture | null): CoveredPlan[] {
+        const rooms = roomsIn(this.gameMap, area);
+        const plans = planArea(this.game, rooms, floor, this.plans.get(area.id));
+        this.plans.set(area.id, plans);
+        return plans;
     }
 }
 
-const painted = (id: string, picture: Picture): AssetOutput => ({
-    kind: 'image',
-    id,
-    purpose: 'map',
-    encoding: { format: 'webp', quality: 90 },
-    ...picture,
-});
-
 function buildArea(source: Source, area: Area): AssetOutput[] {
-    const plans = planCovered(source.game, source.gameMap, area);
-    const { drawing, locations } = buildAreaMap(plans, source.gameMap, area, source.drawings);
+    const { gameMap: map, drawings } = source;
+    const sheet = areaSheet(roomsIn(map, area));
+    const floor = source.floor(area.id, sheet);
+    const plans = source.plan(area, floor);
+    const picture = floor?.finish();
+    const { drawing, locations } = buildAreaMap(
+        { plans, map, area },
+        sheet.paper,
+        drawings,
+        picture?.shapes ?? null,
+    );
     return [
-        painted(area.id, paintArea(plans, source.drawings)),
+        ...(picture ? [picture.image] : []),
         { kind: 'floorplan', id: area.id, drawing },
         ...locations.map(({ id, location }): AssetOutput => ({ kind: 'location', id, location })),
     ];
 }
 
 function buildWhole(source: Source): AssetOutput[] {
-    const areas = AREAS.map(area => [area, source.plan(area)] as const);
-    const { drawing, layer } = buildWholeMap(areas, source.drawings);
-    const plans = areas.flatMap(([, own]) => own);
+    const sheet = wholeSheet(AREAS.flatMap(area => roomsIn(source.gameMap, area)));
+    const floor = source.floor(WHOLE_MAP_ID, sheet);
+    const areas = AREAS.map(area => [area, source.plan(area, floor)] as const);
+    const picture = floor?.finish();
+    const { drawing, layer } = buildWholeMap(areas, sheet.paper, picture?.shapes ?? null);
     return [
-        painted(WHOLE_MAP_ID, paintWhole(plans, source.drawings)),
+        ...(picture ? [picture.image] : []),
         { kind: 'floorplan', id: WHOLE_MAP_ID, drawing },
         { kind: 'sharedLayers', id: WHOLE_MAP_ID, layers: [layer] },
     ];

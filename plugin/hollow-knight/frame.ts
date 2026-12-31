@@ -44,15 +44,24 @@ export function partShown(
 
 /** The part of a room's world that is drawn, null for a room with nothing in it. */
 export function usedPart(grid: Grid): Box | null {
-    let [left, right, bottom, top] = [grid.width, -1, grid.height, -1];
-    for (let i = 0; i < grid.cells.length; i++) {
-        if ((grid.cells[i] ?? 0) < REACHED || grid.cells[i] === SKY) continue;
-        const x = i % grid.width;
-        const y = (i - x) / grid.width;
-        [left, right] = [Math.min(left, x), Math.max(right, x)];
-        [bottom, top] = [Math.min(bottom, y), Math.max(top, y)];
+    const { cells, width, height } = grid;
+    const isDrawn = (at: number) => (cells[at] ?? 0) >= REACHED && cells[at] !== SKY;
+    /* only its edges are looked at: the plugin's sandbox is slow at single steps */
+    const hasRow = (y: number) => {
+        for (let x = 0; x < width; x++) if (isDrawn(y * width + x)) return true;
+        return false;
+    };
+    let [bottom, top] = [0, height - 1];
+    while (bottom < height && !hasRow(bottom)) bottom++;
+    if (bottom === height) return null;
+    while (!hasRow(top)) top--;
+    let [left, right] = [width, -1];
+    for (let row = bottom * width; row <= top * width; row += width) {
+        let [from, to] = [0, width - 1];
+        while (from < left && !isDrawn(row + from)) from++;
+        while (to > right && !isDrawn(row + to)) to--;
+        [left, right] = [from, to];
     }
-    if (right < 0) return null;
     return {
         x: left / PER_UNIT,
         y: bottom / PER_UNIT,

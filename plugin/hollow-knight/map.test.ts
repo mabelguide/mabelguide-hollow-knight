@@ -31,7 +31,7 @@ import type { Box } from './game-map.js';
 import { roomKey } from './hash.js';
 import { DOOR_WIDTH, WHOLE_MAP_ID } from './map.js';
 import { pack } from './pack.js';
-import { spotBeside } from './pins.js';
+import { onGround, spotBeside } from './pins.js';
 import { findRoom, ROOMS } from './rooms.js';
 import { STORY_KNOWN, STORY_SET, storyBits, type StoryFact } from './story.js';
 import { STEP_PLACES } from './walkthrough.js';
@@ -313,6 +313,33 @@ describe('pins (HK-04)', () => {
             [small, wide],
         ])
             expect(spotBeside(plans, mark, paper).room.scene).toBe(right);
+    });
+
+    it('HK-04: a mark with nothing under it goes to the door that isn’t on the map, or to the nearest ground', () => {
+        const box = { x: 0, y: 0, w: 40, h: 20 };
+        /* open along the bottom only */
+        const plan = {
+            room: { box },
+            part: box,
+            ways: [
+                { name: 'left1', at: [0, 2], to: right },
+                { name: 'door1', at: [34, 2], to: 'Room_not_on_the_map' },
+                { name: 'door2', at: [6, 2], to: 'Room_not_on_the_map_too' },
+            ],
+            openAt: ([x, y]: Point): Point => [x, Math.min(y, 2.5)],
+        } as const;
+        const paper = { sx: 1, sy: 1, dx: 0, dy: 20 };
+        const put = (kind: string, [x, y]: Point) => onGround(plan, { kind, at: [x, 20 - y] }, paper);
+        /* up in the nothing over the room */
+        expect(put('pin_bench', [30, 15])).toEqual([34, 18]);
+        expect(put('pin_bench', [10, 15])).toEqual([6, 18]);
+        /* a grave has no door */
+        expect(put('pin_backer_ghost', [30, 15])).toEqual([30, 17.5]);
+        /* on the ground it stays as it is marked */
+        expect(put('pin_bench', [20, 2])).toEqual([20, 18]);
+        /* and with no such door it is where the ground is */
+        const shut = { ...plan, ways: plan.ways.slice(0, 1) };
+        expect(onGround(shut, { kind: 'pin_bench', at: [30, 5] }, paper)).toEqual([30, 17.5]);
     });
 
     it('HK-05: a grub is ticked by its own room', () => {

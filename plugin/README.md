@@ -47,14 +47,11 @@ names come from the game's own assemblies.
 - **A map for each of 14 areas**, and **Whole map** with all of them, each in its own colour. An area's name
   is on a room of it you have been in, the nearest to its middle; the area you are in has its name on
   your own room, marked "you are here". Tap a name to open that area.
-- **Render** is the game's own drawing of each room, in its area's colour, and comes first. A room the game draws in
-  parts shows each part as you find it. What you haven't been in is grey.
-- **Closer in, Render** is the room itself, as the game draws it, for each room you have been in. It is the room as a new
-  save has it: no enemies, nothing to pick up, and nothing the story brings later. A place the game keeps dark until you
-  step in isn't in it until you have been there. Two rooms the game's map squeezes
-  out of all shape keep their flat drawing: the lift down to the City of Tears and a tram stop.
-- **Outline** comes first in Dirtmouth and Howling Cliffs: the game draws them far from how they are, and the arrow would
-  stand beside them. The Map's own button switches, and what you pick there holds there.
+- **Render** is each room you have been in, as the game draws it, and comes first: small on a whole area, and sharp as you
+  zoom in. It is the room as a new save has it: no enemies, nothing to pick up, and nothing the story brings later. A
+  place the game keeps dark until you step in isn't in it until you have been there. What you haven't been in is grey, or
+  isn't there, by your spoiler level. Two rooms the game's map squeezes out of all shape don't sharpen: the lift down to
+  the City of Tears and a tram stop.
 - **In Outline, rooms** are drawn from the ground the game collides with, each where the game's own map has it. The
   game's map is drawn by hand, so a room can be squeezed or stretched on it, and ours with it.
 - **Open country** (Dirtmouth, Howling Cliffs) is drawn as far as you can get and a little past it, not to
@@ -117,22 +114,20 @@ No reference yet.
 - **Not shown:** in Missions, the endings after the first, the Grimm Troupe, Godhome, the Stag Nest and the bosses
   you can pass by.
 - **Not shown:** a thing in a room you have been in that your save has no word of. It may be taken or not.
-- **Not shown:** close up, what moves (water, falling leaves, fog that drifts) and what hangs before the player.
-- **Can be wrong:** in Render the arrow can stand a little beside its room: the game's map is drawn by hand. Of all the
-  floor in the game, 91 parts in 100 are on the drawing or within four of its pixels. In
-  ten rooms less than half of it is, and there the arrow can stand well off the drawing: Outline has it right.
-- **Can be wrong:** close up, a room stays as a new save has it: a wall you broke is still there, and so is someone who
+- **Not shown:** in Render, what moves (water, falling leaves, fog that drifts) and what hangs before the player.
+- **Can be wrong:** in Render, a room stays as a new save has it: a wall you broke is still there, and so is someone who
   has left.
-- **Can be wrong:** close up, a place the game keeps dark comes on when the game writes it down, as you leave the room or
-  rest, not as you step in. Zoomed out and in Outline a dark place shows its shape, as on the game's own map.
-- **Can be wrong:** close up, some places stay dark even once you have been in them, for the game keeps no record of
+- **Can be wrong:** in Render, a place the game keeps dark comes on when the game writes it down, as you leave the room or
+  rest, not as you step in. Outline shows a dark place's shape.
+- **Can be wrong:** in Render, some places stay dark even once you have been in them, for the game keeps no record of
   them: parts of King's Pass, and a shop's inside in the City of Tears, among them.
-- **Can be wrong:** close up, a room is as squeezed or stretched as the game's own map has it, 26 rooms of 302 by more than
+- **Can be wrong:** a room is as squeezed or stretched as the game's own map has it, 26 rooms of 302 by more than
   half as much again.
 - **Can be wrong:** a relic, shard, egg, key or chest ticks when the game writes it down, as you leave the room or rest.
   Charms and abilities tick at once.
 - **Can be wrong:** where rooms lie on top of each other on the game's own map (most of all in Howling
-  Cliffs), they do on ours too.
+  Cliffs), they do on ours too. In Render the last of them lies over the others, and where one you haven't been in lies over one
+  you have, that piece is missing until you are close.
 - **Can be wrong:** the three grubs in one room of the City of Tears share a pin, and it ticks with the first of them,
   as the game's own does. The count has all three.
 - **Can be wrong:** a person's pin you marked done by hand is a new pin once you have met them, and not done.
@@ -187,9 +182,6 @@ No reference yet.
   walking out of King's Pass ticked its step and made the well Next. Paying a stag station's toll ticked it
   and took the geo. A grub freed was counted. A broken wall's hidden place came on the Map on leaving the
   room, not before. A Wanderer's Journal picked up was one more under Carried. A death and the geo lost showed too.
-- The game's drawings (2026-12-29), built from the real files: every room of the game's own map has one, but for three
-  that the game itself draws only in parts. Where the player can stand was put on each drawing, room by room, to
-  settle which areas open in Outline (`every-room.test.ts`).
 - Things to pick up (2026-12-29), at the same saves from real runs, 301 of them: the charms ticked were the charms held,
   every time, and so were the Wanderer's Journals, King's Idols and Rancid Eggs counted. Nothing was ticked beyond what a
   save counts. What the late saves have more of (mask shards, vessel fragments, pale ore, seals, arcane eggs) comes
@@ -205,5 +197,7 @@ No reference yet.
 The rooms close up: all of them were built from the real game on the gaming PC (2026-12-30), and 30 looked at as
 pictures. In the app (2026-12-31), at an iPad's and a phone's size, in Chromium and in Safari's engine, the one of today and
 the one of iPadOS 16: in the Forgotten Crossroads, with the player's place and the rooms been in made up. The rooms
-lay where the drawings do, the arrow stood on the floor, zooming out brought the drawings back, and no room not been
-in was drawn or asked for. Not seen yet: the other areas in the app, on a real iPad, and beside the running game.
+lay where the outlines do, the arrow stood on the floor, and no room not been in was drawn or asked for. The same rooms
+small, for a whole area (2026-12-31), were built from the real game for all 14 areas and the Whole map, and looked at in
+the app in five areas: as one zooms in, each room stays in its place and its colours. Not seen yet: the other areas
+in the app, on a real iPad, and beside the running game.

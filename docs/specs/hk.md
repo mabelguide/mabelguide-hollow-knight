@@ -20,8 +20,9 @@ who knows the game says which area it is.
 - **HK-03** A room is open where a door is, and the door is marked.
 - **HK-04** The benches, stag stations, trams, shops, people, springs, cocoons, Whispering Roots and
   graves the game's own map marks are pinned: a bench, a root, a cocoon and Dirtmouth's doors where the
-  room's own file has them, the rest where the map marks them. A mark this version doesn't know
-  stops the build rather than vanish.
+  room's own file has them, the rest where the map marks them. One marked over nothing of its room, for the
+  game's map isn't drawn to scale, goes to the door of that room that leads off the map, and a grave or a spring to
+  the nearest open ground. A mark this version doesn't know stops the build rather than vanish.
 - **HK-05** A grub is pinned in its room, where the game's own map has that room, and ticks when the save has one
   freed there.
 - **HK-06** A way into another area is pinned, and a tap opens that area's map.
@@ -129,33 +130,26 @@ that step.
   None of them names an area that such a player may not have come to; a sleeper's step may name the area the
   memorial tells of.
 
-## The game's own drawings
+## A whole map in Render
 
-The maintainer, 2026-12-29, of the outlines: "good progress", and wanted more than outlines. Shown the game's own
-map drawings, on a phone and an iPad, they said yes to those first, but in Dirtmouth and Howling Cliffs, with
-Render still there to switch by, and to pins for what there is to pick up.
+The maintainer, 2026-12-31, shown a whole area in Render, which was then the game's own map screen: "picture looks
+fine, but 2. image is not a render, its an outline". The Map is the real place, never the game's own map screen.
+This replaces the flat drawings agreed on 2026-12-29, and with them Dirtmouth and Howling Cliffs opening in Outline.
 
-Done when: each area and the Whole map look like the game's own map, the rooms been in stand out from the rest,
-the arrow stands believably in what is drawn, and nothing hidden shows early.
+Done when: zoomed out, a room been in is the same room as zoomed in, small and in the same place and colours, in every
+area and on the Whole map, and what is held back zoomed in is held back zoomed out.
 
-- **HK-45** Building makes a picture of each area and of the Whole map from the game's own finished drawings of its
-  rooms, each where the game's map has it, in the two tones of its area's colour. A room is cut out by the
-  shape of its drawing.
-- **HK-46** The ground and the line of a room been in are both stronger than the app's grey for one not been in,
-  in every area.
-- **HK-47** A part of a room the game draws apart is nothing at all, not even grey, until the save lists it, as the
-  game's own map waits for it; until then its room shows nothing where that part is painted.
-- **HK-48** A drawing with nothing on it stops the build, by its name, but for a room the game draws only in parts:
-  that shows with its parts.
-- **HK-49** The outlines come first in an area whose drawings are too far from the ground for the arrow to be
-  believed: where under three quarters of its floor is on them or within four of their pixels. Those are Dirtmouth and
-  Howling Cliffs. It goes by area, never by room, so that the Map doesn't change its look at a door. Render is
-  there to pick.
+- **HK-45** Building makes a picture of each area and of the Whole map from its rooms' own pictures (HK-57), each averaged
+  down to where the game's map has the room. Nothing of the game's map screen is in it. A map whose rooms' files
+  aren't in the folder has no picture: it is there in Outline only, and the build says so (HK-56).
+- **HK-47** A part of a room the game's map draws apart is nothing at all, not even grey, until the save lists it, as the
+  game's own map waits for it; until then its room shows nothing where that part is.
+- **HK-49** Every map opens on its picture, whichever room the player is in: the arrow stands in the room itself.
 
 ## The rooms as the game draws them
 
 The maintainer, 2026-12-29: "that is not render though is it, its more 'outline'"; and on 2026-12-30, shown two rooms
-painted from the game's own scenery: "build the real rooms for hollow knight", with the flat drawing when zoomed out.
+painted from the game's own scenery: "build the real rooms for hollow knight".
 
 Done when: zoomed in, a room been in looks like the room in the game, the arrow stands where the player stands in it,
 the picture has nothing in it that a player on a new save couldn't see there, and no hidden place is in it before
@@ -163,7 +157,7 @@ the player has found that place.
 
 - **HK-56** Building makes two pictures of each room, the second twice the first, and an area's map says of each
   where it lies on the drawing, so that the app can show them from twice its size on. A room the game's map has
-  more than three times out of its shape has none, and keeps its flat drawing. The pictures come after the
+  more than three times out of its shape has none, and stays as it is zoomed out. The pictures come after the
   maps, a room at a time; without the files they are drawn from, the maps are built and it is said.
 - **HK-57** A picture is the room's scenery as its scene has it: each sprite where it is, from the back to the front,
   in its colour and the room's own light, without what hangs before the player or the dark round them. It
@@ -179,9 +173,10 @@ the player has found that place.
   the app asks for it only once that shows. Under several covers it waits for them all. A stretch with nothing over
   it that covers cut off from every door comes with the first of them to go. Once both are found, a place and its
   room meet with no line and no gap. A room whose covers can't be read has no picture, its part of the build says why,
-  and the rest of its area is as ever. No two walls or covers of the map's rooms go by one bit. The drawings, zoomed
-  out and in Outline, are as the game's own map is, and hold back only what is behind a wall. No name on the page says
-  what a room is.
+  and the rest of its area is as ever. No two walls or covers of the map's rooms go by one bit. No name on the page
+  says what a room is. A whole map's picture (HK-45) holds back the same: each of its pixels is one cell's only, so that
+  where rooms lie over each other the one shown brings nothing of the other with it. Outline shows the shape of the
+  ground, and holds back only what is behind a wall.
 
 ## Things to pick up
 

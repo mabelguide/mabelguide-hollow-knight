@@ -9,7 +9,6 @@ import {
     type LocationMeta,
 } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
-import { Textures } from '../unity/cut-sprite.js';
 import { fieldsOf, UnityGame } from '../unity/game-files.js';
 import { need } from '../unity/need.js';
 import { Scene, type Collider, type Point } from '../unity/scene.js';
@@ -18,16 +17,16 @@ import { AREAS } from './areas.js';
 import { isHider, wallBit } from './bits.js';
 import { layerOf, onPaper, readDrawing } from './drawing.fixtures.js';
 import { hollowKnightExtractor } from './extractor.js';
-import { fitPart, partShown, put, takeBack, type Fit } from './frame.js';
+import { partShown, put, takeBack, type Fit } from './frame.js';
 import { readGameMap, type Box, type MapRoom } from './game-map.js';
 import { GROUND, gridOf, OPEN, PER_UNIT, REACHED } from './grid.js';
 import { roomKey } from './hash.js';
-import { planArea } from './map.js';
-import { Drawings, inkAt } from './map-pictures.js';
+import { areaSheet, planArea, roomsIn } from './map.js';
 import { openGroundOf } from './open-ground.js';
-import { AREA_SHARE, opensInOutline } from './outline-first.js';
 import { PICKUPS } from './pickups.js';
-import type { RoomPlan } from './room-drawing.js';
+import { PIN_CATEGORIES } from './pin-categories.js';
+import { pinsOf } from './pins.js';
+import { fitOf } from './room-drawing.js';
 import { readRoomFile, type RoomFile } from './room-file.js';
 import { pack } from './pack.js';
 import { coveredGround } from './covered-ground.js';
@@ -48,6 +47,8 @@ import { fakeWorld, FLOOR, HEIGHT, roomOf } from './world.fixtures.js';
 const GAME = process.env.HOLLOW_KNIGHT_GAME;
 /* the whole game is read twice: no time budget is under test */
 const WHOLE_GAME_MS = 900_000;
+/* how far over the ground a thing may hang, in the game's units */
+const ADRIFT = 4;
 
 function filesOf(game: string): InputFile[] {
     const data = path.join(game, 'hollow_knight_Data');
@@ -251,29 +252,6 @@ function doorGaps(
     );
 }
 
-/* how near the drawing the player must stand to be on it, in its own pixels */
-const NEAR_DRAWING = 4;
-
-/** How much of a room's floor is on the game's drawing of it, or that near it. */
-function floorOnDrawing(drawings: Drawings, { room, part }: RoomPlan, file: RoomFile) {
-    const paper: Fit = { sx: PAPER_PIXELS, sy: PAPER_PIXELS, dx: 0, dy: 0 };
-    const own = fitPart(part, room.box, paper);
-    const arts = [room.art, ...room.pieces.map(p => p.art)].map(art => ({
-        cut: drawings.cut(art),
-        fit: drawings.fit(art, paper),
-    }));
-    const isOn = (at: Point) =>
-        arts.some(({ cut, fit }) =>
-            around(takeBack(fit, at), NEAR_DRAWING).some(p => inkAt(cut, p).alpha >= CLEAR_INK),
-        );
-    /* where the middle of the player is, standing there */
-    const stood = floorsOf(file).map(([x, y]) => put(own, [x, y + 1]));
-    return { floors: stood.length, on: stood.filter(isOn).length };
-}
-/* about a drawing's own pixels to one of the game's map units */
-const PAPER_PIXELS = 69;
-const CLEAR_INK = 40;
-
 /* the womb in the Crossroads, the vine beside it, and the Ancient Basin */
 const INFECTED_FROM_THE_START = [
     'Abyss_17',
@@ -319,22 +297,52 @@ describe('HK-49, HK-54, HK-58: what was settled on the real files still holds', 
     );
 
     it.runIf(GAME)(
-        'HK-49: the outlines come first just where the drawing is too far from the ground',
+        'HK-45: a map’s paper, measured before any room is read, holds all that is drawn of each',
         () => {
             const game = new UnityGame(filesOf(GAME ?? ''));
             const map = readGameMap(game);
-            const drawings = new Drawings(new Textures(game));
-            const wrong: string[] = [];
+            const out: string[] = [];
             for (const area of AREAS) {
-                const rows = planArea(game, map, area).map(plan =>
-                    floorOnDrawing(drawings, plan, readRoomFile(game, plan.room.scene)),
-                );
-                const sum = (key: 'floors' | 'on') => rows.reduce((n, r) => n + r[key], 0);
-                const share = sum('on') / sum('floors');
-                if (share < AREA_SHARE !== opensInOutline(area.id))
-                    wrong.push(`${area.id} ${share.toFixed(3)}`);
+                const rooms = roomsIn(map, area);
+                const { paper } = areaSheet(rooms);
+                for (const { shown, room } of planArea(game, rooms)) {
+                    const [left, top] = put(paper.fit, [shown.x, shown.y + shown.h]);
+                    const [right, bottom] = put(paper.fit, [shown.x + shown.w, shown.y]);
+                    const isIn = left >= 0 && top >= 0;
+                    if (!isIn || right > paper.width || bottom > paper.height) out.push(room.scene);
+                }
             }
-            expect(wrong).toEqual([]);
+            expect(out).toEqual([]);
+        },
+        WHOLE_GAME_MS,
+    );
+
+    it.runIf(GAME)(
+        'HK-04: no mark stands over nothing: each is on its room’s ground, or at a door of it',
+        () => {
+            const game = new UnityGame(filesOf(GAME ?? ''));
+            const map = readGameMap(game);
+            const adrift: string[] = [];
+            for (const area of AREAS) {
+                const rooms = roomsIn(map, area);
+                const { fit } = areaSheet(rooms).paper;
+                const plans = planArea(game, rooms);
+                const marks = map.marks.filter(m => m.area.id === area.id);
+                for (const { at, pin } of pinsOf(plans, { marks, grubs: [] }, fit)) {
+                    if (!pin.revealWhen || pin.category === PIN_CATEGORIES.pickups) continue;
+                    /* one in a hidden place shows with that place */
+                    const plan = plans.find(p => pin.cell === roomKey(p.room.scene));
+                    if (!plan) continue;
+                    const own = takeBack(fitOf(plan, fit), at);
+                    const [ground, ...doors] = [plan.openAt(own), ...plan.ways.map(w => w.at)].map(
+                        ([x, y]) => Math.hypot(x - own[0], y - own[1]),
+                    );
+                    /* a thing stands a little in the ground */
+                    if ((ground ?? 0) > ADRIFT && !doors.some(far => far < 1))
+                        adrift.push(`${plan.room.scene} ${pin.label} ${Math.round(ground ?? 0)}`);
+                }
+            }
+            expect(adrift).toEqual([]);
         },
         WHOLE_GAME_MS,
     );

@@ -121,8 +121,39 @@ export function spotBeside(
     };
 }
 
+/* a grave and a spring are out in their room: nothing else marked is */
+const IN_THE_OPEN = new Set(['pin_backer_ghost', 'pin_spa']);
+
+/** Where a mark that has nothing under it goes: the door of its room to somewhere the map doesn't draw,
+ * for what it marks is behind that, else the nearest open ground. The game's map is drawn by hand,
+ * and a mark on it can be far from anything of the room itself. */
+export function onGround(
+    plan: Parameters<typeof fitOf>[0] & Pick<RoomPlan, 'ways' | 'openAt'>,
+    { kind, at }: { readonly kind: string; readonly at: Point },
+    paper: Fit,
+): Point {
+    const fit = fitOf(plan, paper);
+    const own = takeBack(fit, at);
+    const open = plan.openAt(own);
+    if (apart(open, own) <= ON_GROUND_WITHIN) return at;
+    const doors = IN_THE_OPEN.has(kind) ? [] : plan.ways.filter(({ to }) => !findRoom(to));
+    const [door] = doors.map(w => put(fit, w.at)).sort((a, b) => apart(a, at) - apart(b, at));
+    return door ?? put(fit, open);
+}
+/* in the game's units: a mark at the very edge of the ground stays there */
+const ON_GROUND_WITHIN = 1;
+
 const idOf = (kind: string, room: { readonly scene: string }, n: number) =>
     `${kind}-${hashOf(`${room.scene}|${n}`).toString(36)}`;
+
+function besideIn(plans: readonly RoomPlan[], mark: MapMark, paper: Fit): Spot {
+    const spot = spotBeside(plans, mark, paper);
+    const plan = need(
+        plans.find(p => p.room.scene === spot.room.scene),
+        () => `${spot.room.scene} isn't on this map`,
+    );
+    return { ...spot, at: onGround(plan, { kind: mark.kind, at: spot.at }, paper) };
+}
 
 export function pinsOf(
     plans: readonly RoomPlan[],
@@ -133,7 +164,7 @@ export function pinsOf(
     const met = new Map<string, number>();
     const marked = marks.flatMap((onMap): PaperPin[] => {
         const { named, ...mark } = markKind(onMap.kind);
-        const { room, seen, at } = things.get(onMap) ?? spotBeside(plans, onMap, paper);
+        const { room, seen, at } = things.get(onMap) ?? besideIn(plans, onMap, paper);
         const same = `${onMap.kind}|${room.scene}`;
         const before = met.get(same) ?? 0;
         met.set(same, before + 1);

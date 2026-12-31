@@ -25,21 +25,25 @@ const MAX_SIDE = 8192;
 
 const MAX_SHEETS = 2048;
 const BLOCKS = 4096;
-/* a texture is read a strip of rows at a time, the ones a room is cut from: about half of it */
-const STRIP_SHIFT = 7;
-const STRIP = 1 << STRIP_SHIFT;
-const MAX_STRIPS = MAX_SIDE / STRIP;
+/* a texture is read a square at a time, the ones a room is cut from: a room has little of most */
+const TILE_SHIFT = 7;
+const TILE = 1 << TILE_SHIFT;
+const MAX_TILES = 1 << 18;
 const MAX_HELD = 16384;
-/* how each texture is packed, its width and height: a word each */
+/* how each texture is packed, its width and height, and its first tile: a word each */
+const SHEET_BYTES = 16;
 const SHEETS: usize = (__heap_base + 15) & ~15;
-/* where each of its strips is: 0 for one that isn't held */
-const STRIP_AT: usize = SHEETS + MAX_SHEETS * 12;
-/* the strips held, in the order they lie in: where its place is written in STRIP_AT, and its bytes */
-const HELD: usize = STRIP_AT + MAX_SHEETS * MAX_STRIPS * 4;
+/* where each tile is, a texture's together, row by row: 0 for one that isn't held */
+const TILE_AT: usize = SHEETS + MAX_SHEETS * SHEET_BYTES;
+/* the tiles held, in the order they lie in: where its place is written in TILE_AT, and its bytes */
+const HELD: usize = TILE_AT + MAX_TILES * 4;
 /* unpacked blocks, each in the one place its address gives it */
 const BLOCK_OF: usize = HELD + MAX_HELD * 8;
 const BLOCK_PIXELS: usize = BLOCK_OF + BLOCKS * 4;
-const HEAP: usize = BLOCK_PIXELS + BLOCKS * 64;
+/* of each cell of a floor: its group, and whether it is a place that opens onto the rest of that */
+const MOST_CELLS = 4096;
+const CELLS: usize = BLOCK_PIXELS + BLOCKS * 64;
+const HEAP: usize = CELLS + MOST_CELLS * 8;
 
 @inline
 function even(bytes: usize): usize { return (bytes + 15) & ~15; }
@@ -53,7 +57,11 @@ function fits(end: usize): bool {
 // ---- textures, kept from one room to the next ----
 
 let sheets: i32 = 0;
-let strips: i32 = 0;
+/* the tiles of all of them, and those held */
+let known: i32 = 0;
+let tiles: i32 = 0;
+/* the floor's picture, when one is being made, lies before the textures */
+let texturesStart: usize = HEAP;
 let texturesEnd: usize = HEAP;
 
 @inline
@@ -65,49 +73,71 @@ function bytesOf(format: i32, width: i32, height: i32): usize {
 export function sheet(format: i32, width: i32, height: i32): i32 {
   if (sheets >= MAX_SHEETS || width < 1 || height < 1 || width > MAX_SIDE || height > MAX_SIDE) return BAD_SIZE;
   if (format != RGBA32 && format != DXT5 && format != BC7) return BAD_TEXTURE;
-  const row = SHEETS + <usize>sheets * 12;
+  const count = tilesOf(width) * tilesOf(height);
+  if (known + count > MAX_TILES) return NO_MEMORY;
+  const row = SHEETS + <usize>sheets * SHEET_BYTES;
   store<i32>(row, format);
   store<i32>(row, width, 4);
   store<i32>(row, height, 8);
+  store<i32>(row, known, 12);
+  known += count;
   return sheets++;
 }
 
 @inline
-function placeOf(sheet: i32, n: i32): usize { return STRIP_AT + (<usize>(sheet * MAX_STRIPS + n) << 2); }
+function tilesOf(side: i32): i32 { return (side + TILE - 1) >> TILE_SHIFT; }
 
-/** Reads strip `n` of a texture, whose pixels start at `offset` of an input: its bytes, or why not.
+@inline
+function placeOf(row: usize, n: i32): usize { return TILE_AT + (<usize>(load<i32>(row, 12) + n) << 2); }
+
+/** Reads tile `n` of a texture, whose pixels start at `offset` of an input: its bytes, or why not.
  * Not while a room is being painted. */
-export function strip(sheet: i32, n: i32, handle: i32, offset: f64): i32 {
+export function tile(sheet: i32, n: i32, handle: i32, offset: f64): i32 {
   if (sheet < 0 || sheet >= sheets || !(offset >= 0)) return BAD_TEXTURE;
-  const row = SHEETS + <usize>sheet * 12;
+  const row = SHEETS + <usize>sheet * SHEET_BYTES;
   const format = load<i32>(row);
   const width = load<i32>(row, 4);
-  const rows = min(STRIP, load<i32>(row, 8) - n * STRIP);
-  if (n < 0 || rows < 1 || load<u32>(placeOf(sheet, n))) return BAD_SIZE;
-  const bytes = <i32>bytesOf(format, width, rows);
-  if (strips >= MAX_HELD || !fits(texturesEnd + bytes)) return NO_MEMORY;
-  input_read(handle, <i64>offset + n * bytesOf(format, width, STRIP), bytes, <i32>texturesEnd);
-  store<u32>(placeOf(sheet, n), <u32>texturesEnd);
-  store<u32>(HELD + (<usize>strips << 3), <u32>placeOf(sheet, n));
-  store<i32>(HELD + (<usize>strips << 3), bytes, 4);
-  strips++;
+  const height = load<i32>(row, 8);
+  const across = tilesOf(width);
+  if (n < 0 || n >= across * tilesOf(height) || load<u32>(placeOf(row, n))) return BAD_SIZE;
+  const left = n % across * TILE;
+  const top = n / across * TILE;
+  const wide = min(TILE, width - left);
+  const rows = min(TILE, height - top);
+  const bytes = <i32>bytesOf(format, wide, rows);
+  if (tiles >= MAX_HELD || !fits(texturesEnd + bytes)) return NO_MEMORY;
+  /* a line is a row of pixels, or of blocks: read together where the tile is as wide as its texture */
+  const deep = format == RGBA32 ? 1 : 4;
+  const line = <i32>bytesOf(format, wide, deep);
+  const whole = <i32>bytesOf(format, width, deep);
+  const from = <i64>offset + <i64>(top / deep) * whole + bytesOf(format, left, deep);
+  if (line == whole) input_read(handle, from, bytes, <i32>texturesEnd);
+  else for (let at = 0, down: i64 = 0; at < bytes; at += line, down += whole)
+    input_read(handle, from + down, line, <i32>texturesEnd + at);
+  store<u32>(placeOf(row, n), <u32>texturesEnd);
+  store<u32>(HELD + (<usize>tiles << 3), <u32>placeOf(row, n));
+  store<i32>(HELD + (<usize>tiles << 3), bytes, 4);
+  tiles++;
   texturesEnd = even(texturesEnd + bytes);
   return bytes;
 }
 
-/** Lets a strip go; `pack` closes the gaps. */
+/** Lets a tile go; `pack` closes the gaps. */
 export function drop(sheet: i32, n: i32): i32 {
-  if (sheet < 0 || sheet >= sheets || n < 0 || n >= MAX_STRIPS || !load<u32>(placeOf(sheet, n))) return BAD_TEXTURE;
-  store<u32>(placeOf(sheet, n), 0);
+  if (sheet < 0 || sheet >= sheets) return BAD_TEXTURE;
+  const row = SHEETS + <usize>sheet * SHEET_BYTES;
+  const count = tilesOf(load<i32>(row, 4)) * tilesOf(load<i32>(row, 8));
+  if (n < 0 || n >= count || !load<u32>(placeOf(row, n))) return BAD_TEXTURE;
+  store<u32>(placeOf(row, n), 0);
   return OK;
 }
 
 /** Moves what is held together, in the order it lies in. Not while a room is being painted. */
 export function pack(): i32 {
-  let at = HEAP;
-  let from = HEAP;
+  let at = texturesStart;
+  let from = texturesStart;
   let kept = 0;
-  for (let i = 0; i < strips; i++) {
+  for (let i = 0; i < tiles; i++) {
     const row = HELD + (<usize>i << 3);
     const place = <usize>load<u32>(row);
     const bytes = load<i32>(row, 4);
@@ -121,32 +151,34 @@ export function pack(): i32 {
     }
     from = even(from + bytes);
   }
-  strips = kept;
+  tiles = kept;
   texturesEnd = at;
   forgetBlocks();
   return OK;
 }
 
-/** Bytes the strips held take. */
-export function held(): i32 { return <i32>(texturesEnd - HEAP); }
+/** Bytes the tiles held take. */
+export function held(): i32 { return <i32>(texturesEnd - texturesStart); }
 
 function forgetBlocks(): void { memory.fill(BLOCK_OF, 0, BLOCKS * 4); }
 
 let places: usize = 0;
-/* a pixel was wanted of a strip that wasn't read */
+/* a pixel was wanted of a tile that wasn't read */
 let isLacking: bool = false;
 let format: i32 = 0;
 let sheetWidth: i32 = 0;
 let sheetHeight: i32 = 0;
-let across: i32 = 0;
 
 @inline
 function pixelAt(x: i32, y: i32): u32 {
-  const texels = <usize>load<u32>(places + (<usize>(y >> STRIP_SHIFT) << 2));
+  const n = (y >> TILE_SHIFT) * tilesOf(sheetWidth) + (x >> TILE_SHIFT);
+  const texels = <usize>load<u32>(places + (<usize>n << 2));
   if (!texels) { isLacking = true; return 0; }
-  const row = y & (STRIP - 1);
-  if (format == RGBA32) return load<u32>(texels + ((<usize>row * sheetWidth + x) << 2));
-  const at = texels + (<usize>((row >> 2) * across + (x >> 2)) << 4);
+  const row = y & (TILE - 1);
+  const column = x & (TILE - 1);
+  const wide = min(TILE, sheetWidth - (x - column));
+  if (format == RGBA32) return load<u32>(texels + ((<usize>row * wide + column) << 2));
+  const at = texels + (<usize>((row >> 2) * ((wide + 3) >> 2) + (column >> 2)) << 4);
   const slot = (<u32>(at >> 4) * 0x9e3779b1) >>> 20;
   const pixels = BLOCK_PIXELS + (<usize>slot << 6);
   if (load<u32>(BLOCK_OF + (<usize>slot << 2)) != <u32>at) {
@@ -503,12 +535,11 @@ function box(corners: usize, count: i32, a: f64, b: f64, c: f64, d: f64, e: f64,
 }
 
 function openSheet(sheet: i32): void {
-  const row = SHEETS + <usize>sheet * 12;
-  places = placeOf(sheet, 0);
+  const row = SHEETS + <usize>sheet * SHEET_BYTES;
+  places = placeOf(row, 0);
   format = load<i32>(row);
   sheetWidth = load<i32>(row, 4);
   sheetHeight = load<i32>(row, 8);
-  across = (sheetWidth + 3) >> 2;
 }
 
 /* where a side crosses a height, worked out from its lower end whichever way round it is given: two
@@ -791,4 +822,148 @@ function distances(squares: usize, w: i32, h: i32, out: usize, kinds: i32): void
       }
   }
   for (let i: usize = 0; i < n; i++) store<f32>(out + (i << 2), load<f32>(out + (i << 2)) / PER_UNIT);
+}
+
+// ---- a floor: its rooms' pictures, each averaged down to where it lies on the map ----
+
+const FLOOR_PIXELS: usize = HEAP;
+let floorWidth: i32 = 0;
+let floorHeight: i32 = 0;
+/* which cell each of its pixels is of, two bytes each: 0 for none */
+let owners: usize = 0;
+
+/** Clears the way for a floor this size, none of it painted; no size at all lets the last one go. The
+ * textures held move along. */
+export function floor(w: i32, h: i32): i32 {
+  if (w < 0 || h < 0 || w > MAX_SIDE || h > MAX_SIDE) return BAD_SIZE;
+  const count = <usize>w * h;
+  const start = even(FLOOR_PIXELS + count * 6);
+  const bytes = texturesEnd - texturesStart;
+  if (!fits(start + bytes)) return NO_MEMORY;
+  memory.copy(start, texturesStart, bytes);
+  for (let i = 0; i < tiles; i++) {
+    const place = <usize>load<u32>(HELD + (<usize>i << 3));
+    const at = load<u32>(place);
+    if (at) store<u32>(place, at - <u32>texturesStart + <u32>start);
+  }
+  texturesStart = start;
+  texturesEnd = start + bytes;
+  forgetBlocks();
+  floorWidth = w;
+  floorHeight = h;
+  owners = FLOOR_PIXELS + (count << 2);
+  memory.fill(FLOOR_PIXELS, 0, count * 6);
+  return OK;
+}
+
+/* two cells whose pictures run into each other, with nothing hidden between them */
+@inline
+function meet(a: i32, b: i32): bool {
+  const one = CELLS + (<usize>a << 3);
+  const other = CELLS + (<usize>b << 3);
+  return load<i32>(one) == load<i32>(other) && (load<i32>(one, 4) | load<i32>(other, 4)) != 0;
+}
+
+const MIXED = memory.data(16);
+
+/* the painted picture's colour over a part of it, times its alpha, and that alpha: 0 to 255 */
+function average(x0: f64, x1: f64, y0: f64, y1: f64): void {
+  let r: f64 = 0; let g: f64 = 0; let b: f64 = 0; let a: f64 = 0;
+  const top = max(0.0, y0); const low = min(<f64>height, y1);
+  const first = max(0.0, x0); const last = min(<f64>width, x1);
+  for (let y = <i32>top; <f64>y < low; y++) {
+    const tall = min(low, <f64>(y + 1)) - max(top, <f64>y);
+    for (let x = <i32>first; <f64>x < last; x++) {
+      const at = out + ((<usize>y * width + x) << 2);
+      const alpha = <f64>load<u8>(at, 3);
+      if (alpha == 0) continue;
+      const share = alpha * tall * (min(last, <f64>(x + 1)) - max(first, <f64>x));
+      r += share * load<u8>(at);
+      g += share * load<u8>(at, 1);
+      b += share * load<u8>(at, 2);
+      a += share;
+    }
+  }
+  const whole = (x1 - x0) * (y1 - y0);
+  store<f32>(MIXED, a == 0 ? 0 : <f32>(r / a));
+  store<f32>(MIXED, a == 0 ? 0 : <f32>(g / a), 4);
+  store<f32>(MIXED, a == 0 ? 0 : <f32>(b / a), 8);
+  store<f32>(MIXED, <f32>(a / whole), 12);
+}
+
+const HALF: f32 = 127.5;
+
+/** Lays the picture just painted on the floor, between these sides of it, as the cell of this number.
+ * A pixel is one cell's only, so that a room shown brings nothing of another with it: where two lie
+ * over each other it is the later one's. Those that meet are mixed. */
+export function settle(cell: i32, group: i32, isPlace: i32, x0: f64, y0: f64, x1: f64, y1: f64): i32 {
+  if (cell < 1 || cell >= MOST_CELLS || !(x1 > x0) || !(y1 > y0)) return BAD_SIZE;
+  store<i32>(CELLS + (<usize>cell << 3), group);
+  store<i32>(CELLS + (<usize>cell << 3), isPlace, 4);
+  const across = <f64>width / (x1 - x0);
+  const down = <f64>height / (y1 - y0);
+  const right = <i32>min(<f64>floorWidth, Math.ceil(x1));
+  const bottom = <i32>min(<f64>floorHeight, Math.ceil(y1));
+  for (let y = <i32>max(0.0, Math.floor(y0)); y < bottom; y++)
+    for (let x = <i32>max(0.0, Math.floor(x0)); x < right; x++) {
+      average((<f64>x - x0) * across, (<f64>x + 1 - x0) * across, (<f64>y - y0) * down, (<f64>y + 1 - y0) * down);
+      const alpha = load<f32>(MIXED, 12);
+      if (alpha < 0.5) continue;
+      const n = <usize>y * floorWidth + x;
+      const to = FLOOR_PIXELS + (n << 2);
+      const owner = <i32>load<u16>(owners + (n << 1));
+      const there = <f32>load<u8>(to, 3);
+      let own: f32 = 1;
+      if (owner && owner != cell) {
+        if (meet(owner, cell)) own = alpha / (alpha + there);
+        else if (alpha < HALF && alpha <= there) continue;
+      }
+      for (let k: usize = 0; k < 3; k++)
+        store<u8>(to + k, <u8>nearest(load<f32>(MIXED + (k << 2)) * own + <f32>load<u8>(to + k) * (1 - own)));
+      store<u8>(to, <u8>nearest(min(<f32>255, own < 1 ? alpha + there : alpha)), 3);
+      if (own >= 0.5) store<u16>(owners + (n << 1), <u16>cell);
+    }
+  return OK;
+}
+
+/** Leaves a pixel bare between two cells that don't meet: a line round one is only so true, and the
+ * other may not be known yet. */
+export function part(): i32 {
+  for (let y = 0; y < floorHeight; y++)
+    for (let x = 0; x < floorWidth; x++) {
+      if (x + 1 < floorWidth) split(x, y, x + 1, y);
+      if (y + 1 == floorHeight) continue;
+      split(x, y, x, y + 1);
+      if (x + 1 < floorWidth) split(x, y, x + 1, y + 1);
+      if (x > 0) split(x, y, x - 1, y + 1);
+    }
+  return OK;
+}
+
+@inline
+function split(x: i32, y: i32, u: i32, v: i32): void {
+  const a = <usize>y * floorWidth + x;
+  const b = <usize>v * floorWidth + u;
+  const one = <i32>load<u16>(owners + (a << 1));
+  const other = <i32>load<u16>(owners + (b << 1));
+  if (!one || !other || one == other || meet(one, other)) return;
+  const bare = load<u8>(FLOOR_PIXELS + (a << 2), 3) < load<u8>(FLOOR_PIXELS + (b << 2), 3) ? a : b;
+  store<u32>(FLOOR_PIXELS + (bare << 2), 0);
+  store<u16>(owners + (bare << 1), 0);
+}
+
+/** Where the floor's pixels are. */
+export function floorAt(): i32 { return <i32>FLOOR_PIXELS; }
+
+/** Which pixels of a part of the floor are a cell's, a byte each, the bottom row first: where they are,
+ * or why not. The last room's picture is gone. */
+export function mask(cell: i32, x: i32, y: i32, w: i32, h: i32): i32 {
+  if (x < 0 || y < 0 || w < 1 || h < 1 || x + w > floorWidth || y + h > floorHeight) return BAD_SIZE;
+  if (!fits(texturesEnd + <usize>w * h)) return NO_MEMORY;
+  for (let row = 0; row < h; row++)
+    for (let i = 0; i < w; i++) {
+      const at = owners + ((<usize>(y + h - 1 - row) * floorWidth + x + i) << 1);
+      store<u8>(texturesEnd + <usize>row * w + i, load<u16>(at) == cell ? 1 : 0);
+    }
+  return <i32>texturesEnd;
 }

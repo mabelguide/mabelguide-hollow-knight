@@ -3,7 +3,7 @@ import type { Picture } from '../unity/cut-sprite.js';
 import type { UnityGame } from '../unity/game-files.js';
 import { Scene } from '../unity/scene.js';
 import { AREAS } from './areas.js';
-import { partsOf, pictureIds } from './close-ups.js';
+import { isSqueezed, partsOf, pictureIds } from './close-ups.js';
 import { coveredGround } from './covered-ground.js';
 import { coversOf } from './covers.js';
 import { firstLook } from './first-look.js';
@@ -37,7 +37,7 @@ export const ROOM_PARTS: readonly RoomPart[] = AREAS.flatMap(area =>
 /* they are looked at closely, and are soft and full of colour: any smaller shows */
 const QUALITY = 82;
 
-const painted = (id: string, { width, height, pixels }: Picture): AssetOutput => ({
+export const paintedMap = (id: string, { width, height, pixels }: Picture): AssetOutput => ({
     kind: 'image',
     id,
     purpose: 'map',
@@ -61,7 +61,7 @@ export function buildRoomPictures(
         const first = firstLook(game, scene);
         const covered = coveredGround(open, coversOf(game, scene, first));
         const plan = { room, part: partShown(file, open.grid, room), ...open, covered };
-        const parts = partsOf(plan, drawings);
+        const parts = isSqueezed(plan) ? [] : partsOf(plan, drawings);
         if (parts.length === 0) return [];
         const { pieces } = sceneryOf(game, scene, first);
         const light = readRoomLight(game, scene.file);
@@ -81,7 +81,7 @@ export function buildRoomPictures(
                     `${room.scene}: ${picture.missed} pictures are packed in a way that isn't read`,
             );
             const { half, full } = pictureIds(cell);
-            return [painted(half, picture.half), painted(full, picture)];
+            return [paintedMap(half, picture.half), paintedMap(full, picture)];
         });
     });
 }

@@ -32,15 +32,19 @@ const PAINT_FAULTS: Readonly<Record<string, string>> = {
 const SHAPE_WORDS = 5;
 const DRAWING_WORDS = 16;
 const WORD_BYTES = 4;
-/* a texture is read in strips of this many rows, the ones a room is cut from */
-const STRIP_ROWS = 128;
+/* a texture is read in squares of this many pixels a side, the ones a room is cut from */
+const TILE = 128;
 /* a look at a pixel looks at those beside it */
-const BESIDE_ROWS = 4;
-/* strips are kept from room to room: a file can be read only a few times over in one run, and a
- * smaller budget goes past that when one builder has all the rooms */
+const BESIDE = 4;
+/* tiles are kept from room to room: one builder may have every room three times, for its area's
+ * map, the whole one and close up, and rooms far apart are cut from the same few files */
 const MOST_TEXTURE_BYTES = 64 * 1024 * 1024;
 /* the most the core hands over at once */
 const MOST_READ_BYTES = 64 * 1024 * 1024;
+/* how many times over it lets one builder read a file, and one such read more */
+const MOST_PASSES = 3;
+/* a file is as worn as another that has had the same tenth of its reads */
+const WEAR_STEPS = 10;
 
 const [OVER, SCREEN, LINEAR_LIGHT] = [0, 1, 2];
 /** the materials that lay light on what is there */
@@ -57,7 +61,6 @@ export const [ELSE_SQUARE, OPEN_SQUARE, HIDDEN_SQUARE, NEXT_SQUARE] = [0, 1, 2, 
 
 /** Pixels of a picture to one of the game's units: about the most the closest look shows. */
 export const PIXELS_A_UNIT = 16;
-const EACH_SQUARE = PIXELS_A_UNIT / PER_UNIT;
 
 export interface Squares {
     readonly width: number;
@@ -94,6 +97,41 @@ export function liftOf(area: AreaId): Lift {
     return { power: LIFT_POWER, floor: share(ground, FLOOR_SHARE), line: share(line, 1) };
 }
 
+/* a room small on its floor: painted at the least of these that is at least this much finer than it
+ * shows there, then averaged down */
+const FLOOR_PIXELS_A_UNIT = [4, 8, PIXELS_A_UNIT];
+const MORE_THAN_SHOWN = 1.5;
+
+/** A part of a picture, in its pixels from the top left. */
+export interface PixelBox {
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
+}
+
+/** A floor's picture as it is made. Each of its pixels is one cell's only, so that a room shown
+ * brings nothing of another with it. */
+export interface RoomFloor {
+    /** Lays a part of a room there: the cell's number, null with a sprite that isn't read. One that
+     * is a place opens onto the rest of its group. */
+    lay(
+        room: RoomToPaint,
+        to: { readonly box: PixelBox; readonly group: number; readonly isPlace: boolean },
+    ): number | null;
+    /** Leaves a line bare between cells that don't open onto each other. */
+    part(): void;
+    /** Which pixels of a box of whole numbers are a cell's, a byte each, the bottom row first. */
+    maskOf(cell: number, box: PixelBox): Uint8Array;
+    /** The picture; the floor is gone. */
+    close(): Picture;
+}
+
+interface Canvas {
+    readonly height: number;
+    readonly pixelsAUnit: number;
+}
+
 interface Shape {
     readonly sprite: Sprite;
     readonly sheet: OnSheet;
@@ -122,30 +160,38 @@ interface Known {
     readonly found: ReturnType<typeof findTexture>;
 }
 
-interface Strip {
+interface Tile {
     readonly known: Known;
     readonly n: number;
 }
 
-interface Held extends Strip {
+interface Held extends Tile {
     readonly size: number;
     /** which room used it last, counted as they come */
     usedIn: number;
 }
 
-/* the strips of its texture a sprite is cut from */
-function* stripsOf({ place }: OnSheet, rows: number): Iterable<number> {
-    const from = Math.max(0, Math.floor(place.from[1]) - BESIDE_ROWS);
-    const to = Math.min(rows, Math.ceil(place.from[1] + place.size[1]) + BESIDE_ROWS);
-    for (let n = Math.floor(from / STRIP_ROWS); n * STRIP_ROWS < to; n++) yield n;
+/* the tiles of its texture a sprite is cut from */
+function* tilesOf({ place }: OnSheet, { width, height }: Known['found']): Iterable<number> {
+    const along = (axis: 0 | 1, side: number) => {
+        const from = Math.max(0, Math.floor(place.from[axis]) - BESIDE);
+        const to = Math.min(side, Math.ceil(place.from[axis] + place.size[axis]) + BESIDE);
+        return { first: Math.floor(from / TILE), end: Math.ceil(to / TILE) };
+    };
+    const [columns, rows] = [along(0, width), along(1, height)];
+    const across = Math.ceil(width / TILE);
+    for (let row = rows.first; row < rows.end; row++)
+        for (let column = columns.first; column < columns.end; column++) yield row * across + column;
 }
 
 export class RoomPainter {
     private readonly atlases: Atlases;
     private readonly shapes = new Map<string, Shape>();
     private readonly textures = new Map<string, Known>();
-    /** the strips the module holds */
-    private readonly strips = new Map<string, Held>();
+    /** the tiles the module holds */
+    private readonly tiles = new Map<string, Held>();
+    /** the bytes read of each file of pixels */
+    private readonly readOf = new Map<string, number>();
     private rooms = 0;
 
     constructor(
@@ -157,16 +203,58 @@ export class RoomPainter {
     }
 
     paint(room: RoomToPaint): RoomPicture {
+        const { width, height, at, missed } = this.paintIn(room, PIXELS_A_UNIT);
+        const small = { width: width / 2, height: height / 2 };
+        const pixelsOf = (from: number, size: { width: number; height: number }) =>
+            this.read(from, size.width * size.height * PIXEL_BYTES);
+        return {
+            width,
+            height,
+            pixels: pixelsOf(at, { width, height }),
+            half: { ...small, pixels: pixelsOf(this.call(room.name, 'halve'), small) },
+            missed,
+        };
+    }
+
+    /** Starts a floor of this many pixels, on which rooms are laid small. One at a time. */
+    openFloor(what: string, width: number, height: number): RoomFloor {
+        this.call(what, 'floor', width, height);
+        let cells = 0;
+        return {
+            lay: (room, { box, group, isPlace }) => {
+                const most = Math.max(box.w / room.grid.width, box.h / room.grid.height) * PER_UNIT;
+                const pixels = FLOOR_PIXELS_A_UNIT.find(n => n >= most * MORE_THAN_SHOWN);
+                const { missed } = this.paintIn(room, pixels ?? PIXELS_A_UNIT);
+                if (missed > 0) return null;
+                const sides = [box.x, box.y, box.x + box.w, box.y + box.h];
+                /* spread-ok: four sides */
+                this.call(room.name, 'settle', ++cells, group, isPlace ? 1 : 0, ...sides);
+                return cells;
+            },
+            part: () => void this.call(what, 'part'),
+            maskOf: (cell, { x, y, w, h }) =>
+                this.read(this.call(what, 'mask', cell, x, y, w, h), w * h),
+            close: () => {
+                const size = width * height * PIXEL_BYTES;
+                const pixels = this.read(this.call(what, 'floorAt'), size);
+                this.call(what, 'floor', 0, 0);
+                return { width, height, pixels };
+            },
+        };
+    }
+
+    /* paints a room at this many pixels to one of the game's units, and says where the picture is */
+    private paintIn(room: RoomToPaint, pixelsAUnit: number) {
         const { grid, name } = room;
         const all = room.pieces.map((piece): Drawing => ({ piece, ...this.shapeOf(piece) }));
         this.load(name, all);
         const drawings = all.filter(({ sheet }) => this.numberOf(sheet) !== null);
-        const width = grid.width * EACH_SQUARE;
-        const height = grid.height * EACH_SQUARE;
-        const input = this.inputOf(drawings, room, height);
-        const at = this.call(name, 'room', input.bytes.length, width, height);
-        this.module.write(at, input.bytes);
-        const pixels = this.call(
+        const width = (grid.width * pixelsAUnit) / PER_UNIT;
+        const height = (grid.height * pixelsAUnit) / PER_UNIT;
+        const input = this.inputOf(drawings, room, { height, pixelsAUnit });
+        const wanted = this.call(name, 'room', input.bytes.length, width, height);
+        this.module.write(wanted, input.bytes);
+        const at = this.call(
             name,
             'paint',
             input.shapes,
@@ -175,16 +263,7 @@ export class RoomPainter {
             grid.width,
             grid.height,
         );
-        const small = { width: width / 2, height: height / 2 };
-        const pixelsOf = (at: number, size: { width: number; height: number }) =>
-            this.read(at, size.width * size.height * PIXEL_BYTES);
-        return {
-            width,
-            height,
-            pixels: pixelsOf(pixels, { width, height }),
-            half: { ...small, pixels: pixelsOf(this.call(name, 'halve'), small) },
-            missed: all.length - drawings.length,
-        };
+        return { width, height, at, missed: all.length - drawings.length };
     }
 
     private call(what: string, fn: string, ...args: number[]): number {
@@ -215,13 +294,13 @@ export class RoomPainter {
     /* What the room's drawings are cut from, in place of what no room has used for longest. */
     private load(name: string, drawings: readonly Drawing[]): void {
         this.rooms++;
-        const missing = new Map<string, Strip>();
+        const missing = new Map<string, Tile>();
         for (const { sheet } of drawings) {
             const known = this.knownOf(name, sheet);
             if (known.number === null) continue;
-            for (const n of stripsOf(sheet, known.found.height)) {
+            for (const n of tilesOf(sheet, known.found)) {
                 const key = `${known.number}:${n}`;
-                const held = this.strips.get(key);
+                const held = this.tiles.get(key);
                 if (held) held.usedIn = this.rooms;
                 else missing.set(key, { known, n });
             }
@@ -233,24 +312,34 @@ export class RoomPainter {
         for (const [key, { known, n }] of missing) {
             const { stream, offset } = known.found;
             const handle = this.game.handleOf(stream);
-            const size = this.call(name, 'strip', need(known.number, key), n, handle, offset);
-            this.strips.set(key, { known, n, size, usedIn: this.rooms });
+            const size = this.call(name, 'tile', need(known.number, key), n, handle, offset);
+            this.tiles.set(key, { known, n, size, usedIn: this.rooms });
+            this.readOf.set(stream, (this.readOf.get(stream) ?? 0) + size);
         }
     }
 
     private makeRoom(name: string, bytes: number): void {
         let over = this.call(name, 'held') + bytes - this.mostTextureBytes;
         if (over <= 0) return;
-        const oldest = [...this.strips]
+        /* what can best be read again goes first, then what no room has used for longest */
+        const spare = [...this.tiles]
             .filter(([, held]) => held.usedIn !== this.rooms)
-            .sort(([, a], [, b]) => a.usedIn - b.usedIn);
-        for (const [key, { known, n, size }] of oldest) {
+            .map(([key, held]) => ({ key, ...held, wear: this.wearOf(held) }))
+            .sort((a, b) => a.wear - b.wear || a.usedIn - b.usedIn);
+        for (const { key, known, n, size } of spare) {
             if (over <= 0) break;
             this.call(name, 'drop', need(known.number, key), n);
-            this.strips.delete(key);
+            this.tiles.delete(key);
             over -= size;
         }
         this.call(name, 'pack');
+    }
+
+    /* how much of what may be read of its file has been, in tenths */
+    private wearOf({ known }: Tile): number {
+        const { stream } = known.found;
+        const most = MOST_PASSES * this.game.sizeOf(stream) + MOST_READ_BYTES;
+        return Math.floor(((this.readOf.get(stream) ?? 0) / most) * WEAR_STEPS);
     }
 
     private knownOf(name: string, { texture }: OnSheet): Known {
@@ -271,7 +360,7 @@ export class RoomPainter {
     }
 
     /* shapes, drawings, their corners and triangles, the look, the ground: `room-paint.as` says how */
-    private inputOf(drawings: readonly Drawing[], room: RoomToPaint, height: number) {
+    private inputOf(drawings: readonly Drawing[], room: RoomToPaint, canvas: Canvas) {
         const shapes = [...new Set(drawings.map(d => d.sprite))];
         const numbers = new Map(shapes.map((sprite, n) => [sprite, n]));
         const sheets = new Map(drawings.map(d => [d.sprite, d.sheet]));
@@ -304,7 +393,7 @@ export class RoomPainter {
             const row = drawingsAt + n * DRAWING_WORDS;
             words[row] = need(numbers.get(drawing.sprite), 'a drawing with no shape');
             words[row + 1] = BLENDS.get(drawing.piece.material) ?? OVER;
-            floats.set(laid(drawing, room, height), row + 2);
+            floats.set(laid(drawing, room, canvas), row + 2);
         });
         bytes.set(new Uint8Array(look.buffer), groundAt);
         bytes.set(squares, groundAt + look.length * WORD_BYTES);
@@ -312,18 +401,20 @@ export class RoomPainter {
     }
 }
 
-/* a strip's part of its texture, which is as many bytes a row all the way down */
-function bytesOf({ known: { found }, n }: Strip): number {
-    const rows = Math.min(STRIP_ROWS, found.height - n * STRIP_ROWS);
-    return Math.ceil((found.size * rows) / found.height);
+/* a tile's part of its texture, near enough: at an edge it is less than a whole one */
+function bytesOf({ known: { found }, n }: Tile): number {
+    const across = Math.ceil(found.width / TILE);
+    const wide = Math.min(TILE, found.width - (n % across) * TILE);
+    const rows = Math.min(TILE, found.height - Math.floor(n / across) * TILE);
+    return Math.ceil((found.size * wide * rows) / (found.width * found.height));
 }
 
 const padded = (at: number): number => (at + 3) & ~3;
 
 /* from the sprite's own units to the canvas, whose top row is first, and to its texture; its colour */
-function laid({ piece, sprite, sheet }: Drawing, room: RoomToPaint, height: number): number[] {
+function laid({ piece, sprite, sheet }: Drawing, room: RoomToPaint, canvas: Canvas): number[] {
     const { at, flipped, colour, material } = piece;
-    const k = PIXELS_A_UNIT;
+    const { height, pixelsAUnit: k } = canvas;
     const [across, up] = [flipped.across ? -1 : 1, flipped.up ? -1 : 1];
     const { place, isAcross, isUp } = sheet;
     /* a pixel of the sprite, from its bottom left, to where it is packed */
