@@ -90,15 +90,19 @@ function squaresUnder(
                 if (isOpen(grid.cells[at])) under[at] = (under[at] ?? 0) | bit;
         });
     }
-    const seen = new Uint8Array(under.length);
+    const patches = gridLike(grid, at => under[at] !== 0);
     for (let at = 0; at < under.length; at++) {
-        if (under[at] === 0 || seen[at]) continue;
-        const patch = joined(grid, at, next => under[next] !== 0 && !seen[next], Infinity);
-        for (const one of patch) seen[one] = 1;
-        if (patch.length < SMALLEST) for (const one of patch) under[one] = 0;
+        if (patches.cells[at] !== OPEN) continue;
+        const { count } = patches.floodFrom(at, NEW);
+        patches.turn(NEW, count < SMALLEST ? SMALL : GROUND);
     }
+    patches.cells.forEach((cell, at) => {
+        if (cell === SMALL) under[at] = 0;
+    });
     return under;
 }
+
+const [NEW, SMALL] = [2, 3];
 
 /*
  * What a cover cuts off from every door is found with it, though nothing is over it: seen before, it
@@ -124,8 +128,13 @@ function placesPast(
     const past: CoveredPlace[] = [];
     after.starts.forEach((start, n) => {
         if (withDoor.has(n) || !joinedToDoor.has(before.at(start))) return;
-        const squares = joined(grid, start, at => isBare(cells[at] ?? 0), Infinity);
-        const beside = new Set(squares.flatMap(at => grid.beside(at).map(b => cells[b] ?? 0)));
+        const squares: number[] = [];
+        const beside = new Set<number>();
+        for (let at = start; at < cells.length; at++) {
+            if (after.at(at) !== n) continue;
+            squares.push(at);
+            for (const next of grid.beside(at)) beside.add(cells[next] ?? 0);
+        }
         const ways = [...covers.values()].filter(p => beside.has(p.cell));
         const [way] = ways;
         if (!way) return;
@@ -140,11 +149,8 @@ function placesPast(
 /* which of these squares are joined to each other: `at` gives the number of a square's area, -1 for
  * none, and `starts` a square of each */
 function areasOf(grid: Grid, isIn: (at: number) => boolean) {
-    const sizeOf = (squares: number) => squares / PER_UNIT;
-    const open = new Grid(sizeOf(grid.width), sizeOf(grid.height));
-    for (let at = 0; at < open.cells.length; at++) open.cells[at] = isIn(at) ? OPEN : GROUND;
-    const areas = new Grid(sizeOf(grid.width), sizeOf(grid.height));
-    areas.cells.set(open.cells);
+    const open = gridLike(grid, isIn);
+    const areas = gridLike(grid, at => open.cells[at] === OPEN);
     const starts: number[] = [];
     for (let at = 0; at < areas.cells.length; at++) {
         if (areas.cells[at] !== OPEN) continue;
@@ -156,15 +162,9 @@ function areasOf(grid: Grid, isIn: (at: number) => boolean) {
 }
 const FIRST_AREA = 2;
 
-/* the squares joined to this one, no more than `most` */
-function joined(grid: Grid, from: number, isIn: (at: number) => boolean, most: number): number[] {
-    const found = [from];
-    const met = new Set(found);
-    for (let n = 0; n < found.length && found.length < most; n++)
-        for (const next of grid.beside(found[n] ?? from)) {
-            if (met.has(next) || !isIn(next)) continue;
-            met.add(next);
-            found.push(next);
-        }
-    return found;
+/* one as big, open at these squares only */
+function gridLike({ width, height }: Grid, isIn: (at: number) => boolean): Grid {
+    const grid = new Grid(width / PER_UNIT, height / PER_UNIT);
+    for (let at = 0; at < grid.cells.length; at++) grid.cells[at] = isIn(at) ? OPEN : GROUND;
+    return grid;
 }
