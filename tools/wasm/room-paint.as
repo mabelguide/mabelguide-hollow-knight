@@ -22,15 +22,22 @@ const DXT5 = 12;
 const BC7 = 25;
 
 const MAX_SIDE = 8192;
-/* the core refuses a longer single read */
-const READ_CHUNK = 32 * 1024 * 1024;
 
-const MAX_TEXTURES = 4096;
+const MAX_SHEETS = 2048;
 const BLOCKS = 4096;
-/* where each texture's pixels are, how they are packed, its width and height: a word each */
-const TEXTURES: usize = (__heap_base + 15) & ~15;
+/* a texture is read a strip of rows at a time, the ones a room is cut from: about half of it */
+const STRIP_SHIFT = 7;
+const STRIP = 1 << STRIP_SHIFT;
+const MAX_STRIPS = MAX_SIDE / STRIP;
+const MAX_HELD = 16384;
+/* how each texture is packed, its width and height: a word each */
+const SHEETS: usize = (__heap_base + 15) & ~15;
+/* where each of its strips is: 0 for one that isn't held */
+const STRIP_AT: usize = SHEETS + MAX_SHEETS * 12;
+/* the strips held, in the order they lie in: where its place is written in STRIP_AT, and its bytes */
+const HELD: usize = STRIP_AT + MAX_SHEETS * MAX_STRIPS * 4;
 /* unpacked blocks, each in the one place its address gives it */
-const BLOCK_OF: usize = TEXTURES + MAX_TEXTURES * 16;
+const BLOCK_OF: usize = HELD + MAX_HELD * 8;
 const BLOCK_PIXELS: usize = BLOCK_OF + BLOCKS * 4;
 const HEAP: usize = BLOCK_PIXELS + BLOCKS * 64;
 
@@ -45,7 +52,8 @@ function fits(end: usize): bool {
 
 // ---- textures, kept from one room to the next ----
 
-let textures: i32 = 0;
+let sheets: i32 = 0;
+let strips: i32 = 0;
 let texturesEnd: usize = HEAP;
 
 @inline
@@ -53,56 +61,80 @@ function bytesOf(format: i32, width: i32, height: i32): usize {
   return format == RGBA32 ? <usize>width * height * 4 : <usize>((width + 3) >> 2) * ((height + 3) >> 2) * 16;
 }
 
-/** Drops a texture and closes the gap it leaves; the others keep their numbers. Not while a room is
- * being painted. */
-export function drop(n: i32): i32 {
-  const row = TEXTURES + (<usize>n << 4);
-  if (n < 0 || n >= textures || !load<i32>(row, 8)) return BAD_TEXTURE;
-  const at = <usize>load<u32>(row);
-  const bytes = even(bytesOf(load<i32>(row, 4), load<i32>(row, 8), load<i32>(row, 12)));
-  memory.copy(at, at + bytes, texturesEnd - at - bytes);
-  texturesEnd -= bytes;
-  memory.fill(row, 0, 16);
-  for (let i = 0; i < textures; i++) {
-    const other = TEXTURES + (<usize>i << 4);
-    if (<usize>load<u32>(other) > at) store<u32>(other, load<u32>(other) - <u32>bytes);
+/** A texture, none of it read yet: its number, or why not. */
+export function sheet(format: i32, width: i32, height: i32): i32 {
+  if (sheets >= MAX_SHEETS || width < 1 || height < 1 || width > MAX_SIDE || height > MAX_SIDE) return BAD_SIZE;
+  if (format != RGBA32 && format != DXT5 && format != BC7) return BAD_TEXTURE;
+  const row = SHEETS + <usize>sheets * 12;
+  store<i32>(row, format);
+  store<i32>(row, width, 4);
+  store<i32>(row, height, 8);
+  return sheets++;
+}
+
+@inline
+function placeOf(sheet: i32, n: i32): usize { return STRIP_AT + (<usize>(sheet * MAX_STRIPS + n) << 2); }
+
+/** Reads strip `n` of a texture, whose pixels start at `offset` of an input: its bytes, or why not.
+ * Not while a room is being painted. */
+export function strip(sheet: i32, n: i32, handle: i32, offset: f64): i32 {
+  if (sheet < 0 || sheet >= sheets || !(offset >= 0)) return BAD_TEXTURE;
+  const row = SHEETS + <usize>sheet * 12;
+  const format = load<i32>(row);
+  const width = load<i32>(row, 4);
+  const rows = min(STRIP, load<i32>(row, 8) - n * STRIP);
+  if (n < 0 || rows < 1 || load<u32>(placeOf(sheet, n))) return BAD_SIZE;
+  const bytes = <i32>bytesOf(format, width, rows);
+  if (strips >= MAX_HELD || !fits(texturesEnd + bytes)) return NO_MEMORY;
+  input_read(handle, <i64>offset + n * bytesOf(format, width, STRIP), bytes, <i32>texturesEnd);
+  store<u32>(placeOf(sheet, n), <u32>texturesEnd);
+  store<u32>(HELD + (<usize>strips << 3), <u32>placeOf(sheet, n));
+  store<i32>(HELD + (<usize>strips << 3), bytes, 4);
+  strips++;
+  texturesEnd = even(texturesEnd + bytes);
+  return bytes;
+}
+
+/** Lets a strip go; `pack` closes the gaps. */
+export function drop(sheet: i32, n: i32): i32 {
+  if (sheet < 0 || sheet >= sheets || n < 0 || n >= MAX_STRIPS || !load<u32>(placeOf(sheet, n))) return BAD_TEXTURE;
+  store<u32>(placeOf(sheet, n), 0);
+  return OK;
+}
+
+/** Moves what is held together, in the order it lies in. Not while a room is being painted. */
+export function pack(): i32 {
+  let at = HEAP;
+  let from = HEAP;
+  let kept = 0;
+  for (let i = 0; i < strips; i++) {
+    const row = HELD + (<usize>i << 3);
+    const place = <usize>load<u32>(row);
+    const bytes = load<i32>(row, 4);
+    if (load<u32>(place)) {
+      if (at != from) memory.copy(at, from, bytes);
+      store<u32>(place, <u32>at);
+      store<u32>(HELD + (<usize>kept << 3), <u32>place);
+      store<i32>(HELD + (<usize>kept << 3), bytes, 4);
+      kept++;
+      at = even(at + bytes);
+    }
+    from = even(from + bytes);
   }
+  strips = kept;
+  texturesEnd = at;
   forgetBlocks();
   return OK;
 }
 
-/* the first number no texture has */
-function freeNumber(): i32 {
-  let n = 0;
-  while (n < textures && load<i32>(TEXTURES + (<usize>n << 4), 8)) n++;
-  return n;
-}
-
-/** Bytes the textures kept take. */
+/** Bytes the strips held take. */
 export function held(): i32 { return <i32>(texturesEnd - HEAP); }
-
-/** Reads a texture's pixels from an input: its number, or why not. Not while a room is being painted. */
-export function texture(handle: i32, offset: f64, format: i32, width: i32, height: i32): i32 {
-  const n = freeNumber();
-  if (n >= MAX_TEXTURES || width < 1 || height < 1 || width > MAX_SIDE || height > MAX_SIDE || !(offset >= 0)) return BAD_SIZE;
-  if (format != RGBA32 && format != DXT5 && format != BC7) return BAD_TEXTURE;
-  const bytes = <i32>bytesOf(format, width, height);
-  if (!fits(texturesEnd + bytes)) return NO_MEMORY;
-  for (let done = 0; done < bytes; done += READ_CHUNK)
-    input_read(handle, <i64>offset + done, min(READ_CHUNK, bytes - done), <i32>(texturesEnd + done));
-  const row = TEXTURES + (<usize>n << 4);
-  store<u32>(row, <u32>texturesEnd);
-  store<i32>(row, format, 4);
-  store<i32>(row, width, 8);
-  store<i32>(row, height, 12);
-  texturesEnd = even(texturesEnd + bytes);
-  textures = max(textures, n + 1);
-  return n;
-}
 
 function forgetBlocks(): void { memory.fill(BLOCK_OF, 0, BLOCKS * 4); }
 
-let texels: usize = 0;
+let places: usize = 0;
+/* a pixel was wanted of a strip that wasn't read */
+let isLacking: bool = false;
 let format: i32 = 0;
 let sheetWidth: i32 = 0;
 let sheetHeight: i32 = 0;
@@ -110,8 +142,11 @@ let across: i32 = 0;
 
 @inline
 function pixelAt(x: i32, y: i32): u32 {
-  if (format == RGBA32) return load<u32>(texels + ((<usize>y * sheetWidth + x) << 2));
-  const at = texels + (<usize>((y >> 2) * across + (x >> 2)) << 4);
+  const texels = <usize>load<u32>(places + (<usize>(y >> STRIP_SHIFT) << 2));
+  if (!texels) { isLacking = true; return 0; }
+  const row = y & (STRIP - 1);
+  if (format == RGBA32) return load<u32>(texels + ((<usize>row * sheetWidth + x) << 2));
+  const at = texels + (<usize>((row >> 2) * across + (x >> 2)) << 4);
   const slot = (<u32>(at >> 4) * 0x9e3779b1) >>> 20;
   const pixels = BLOCK_PIXELS + (<usize>slot << 6);
   if (load<u32>(BLOCK_OF + (<usize>slot << 2)) != <u32>at) {
@@ -314,7 +349,7 @@ function readIndexes(out: usize, bits: i32, parts: i32, which: u32): void {
   for (let i = 0; i < 16; i++) store<u8>(out + i, <u8>bitsOf(i == 0 || i == second || i == third ? bits - 1 : bits));
 }
 
-// ---- a room: what the caller writes, then the canvas ----
+// ---- a room: what the caller writes, the picture, then the canvas a band of it is painted on ----
 
 /* a shape: where its corners and its triangles start, how many of each, and its texture */
 const SHAPE_WORDS = 5;
@@ -330,25 +365,35 @@ const LINEAR_LIGHT = 2;
 
 let input: usize = 0;
 let inputEnd: usize = 0;
+/* the picture: four bytes a pixel */
+let out: usize = 0;
+/* the band being painted, and the sprite being laid on it: sixteen bytes a pixel each */
 let canvas: usize = 0;
 let layer: usize = 0;
 let end: usize = 0;
+/* rows painted at once: a whole room's canvases came to a third of a gigabyte */
+const BAND = 128;
+let bandTop: i32 = 0;
+let bandBottom: i32 = 0;
 let width: i32 = 0;
 let height: i32 = 0;
 
-/** Room for a room's `bytes` of input and a clear canvas: where to write the input, or why not. */
+/** Room for a room's `bytes` of input and its picture: where to write the input, or why not. */
 export function room(bytes: i32, w: i32, h: i32): i32 {
   if (bytes < 0 || w < 1 || h < 1 || w > 4 * MAX_SIDE || h > 4 * MAX_SIDE) return BAD_SIZE;
   const area = <usize>w * h;
+  const band = <usize>w * min(h, BAND);
   input = texturesEnd;
   inputEnd = input + bytes;
-  canvas = even(inputEnd);
-  layer = canvas + (area << 4);
-  end = layer + (area << 4);
+  out = even(inputEnd);
+  /* the picture, then itself at half its size */
+  canvas = even(out + (area << 2) + area);
+  layer = canvas + (band << 4);
+  end = layer + (band << 4);
   if (area > 1 << 25 || !fits(end)) return NO_MEMORY;
   width = w;
   height = h;
-  memory.fill(canvas, 0, end - canvas);
+  memory.fill(layer, 0, band << 4);
   return <i32>input;
 }
 
@@ -367,21 +412,28 @@ let vx: f64 = 0; let vy: f64 = 0; let v0: f64 = 0;
 
 const CORNERS = memory.data(6 * 8);
 
-/** Paints `drawings` of the input, which starts with `shapes` shapes, then the drawings: how many
- * were painted, or why not. */
-export function paint(shapes: i32, drawings: i32): i32 {
+/** Paints `drawings` of the input, which starts with `shapes` shapes, then the drawings, a band of the
+ * picture at a time, and finishes each. `at` bytes in are the look, then a square of the ground each
+ * byte, the bottom row first. Gives where the pixels are, or why not. */
+export function paint(shapes: i32, drawings: i32, at: i32, squaresAcross: i32, squaresUp: i32): i32 {
   const first = input + <usize>shapes * SHAPE_WORDS * 4;
   if (shapes < 0 || drawings < 0 || first + <usize>drawings * DRAWING_WORDS * 4 > inputEnd) return BAD_SIZE;
-  let painted = 0;
-  for (let i = 0; i < drawings; i++) {
-    const row = first + <usize>i * DRAWING_WORDS * 4;
-    const shape = load<i32>(row);
-    if (shape < 0 || shape >= shapes) return BAD_SHAPE;
-    const answer = draw(input + <usize>shape * SHAPE_WORDS * 4, row);
-    if (answer < 0) return answer;
-    painted += answer;
+  const ready = readLook(at, squaresAcross, squaresUp);
+  if (ready != OK) return ready;
+  isLacking = false;
+  for (bandTop = 0; bandTop < height; bandTop += BAND) {
+    bandBottom = min(height, bandTop + BAND);
+    memory.fill(canvas, 0, (<usize>(bandBottom - bandTop) * width) << 4);
+    for (let i = 0; i < drawings; i++) {
+      const row = first + <usize>i * DRAWING_WORDS * 4;
+      const shape = load<i32>(row);
+      if (shape < 0 || shape >= shapes) return BAD_SHAPE;
+      const answer = draw(input + <usize>shape * SHAPE_WORDS * 4, row);
+      if (answer != OK) return answer;
+    }
+    finish();
   }
-  return painted;
+  return isLacking ? BAD_TEXTURE : <i32>out;
 }
 
 function draw(shape: usize, row: usize): i32 {
@@ -391,7 +443,7 @@ function draw(shape: usize, row: usize): i32 {
   const indexes = load<i32>(shape, 12);
   const sheet = load<i32>(shape, 16);
   if (count < 0 || indexes < 0 || corners + <usize>count * CORNER_BYTES > inputEnd || triangles + (<usize>indexes << 1) > inputEnd) return BAD_SHAPE;
-  if (sheet < 0 || sheet >= textures) return BAD_TEXTURE;
+  if (sheet < 0 || sheet >= sheets) return BAD_TEXTURE;
   const a = <f64>load<f32>(row, 8);
   const b = <f64>load<f32>(row, 12);
   const c = <f64>load<f32>(row, 16);
@@ -399,7 +451,7 @@ function draw(shape: usize, row: usize): i32 {
   const e = <f64>load<f32>(row, 24);
   const f = <f64>load<f32>(row, 28);
   const turned = a * d - b * c;
-  if (Math.abs(turned) < 1e-9 || !box(corners, count, a, b, c, d, e, f)) return 0;
+  if (Math.abs(turned) < 1e-9 || !box(corners, count, a, b, c, d, e, f)) return OK;
   openSheet(sheet);
   const su = <f64>load<f32>(row, 32);
   const sv = <f64>load<f32>(row, 40);
@@ -426,10 +478,10 @@ function draw(shape: usize, row: usize): i32 {
     triangle();
   }
   lay(row);
-  return 1;
+  return OK;
 }
 
-/* the part of the canvas it can touch; false for none */
+/* the part of the band it can touch; false for none */
 function box(corners: usize, count: i32, a: f64, b: f64, c: f64, d: f64, e: f64, f: f64): bool {
   let x0 = Infinity;
   let x1 = -Infinity;
@@ -445,17 +497,17 @@ function box(corners: usize, count: i32, a: f64, b: f64, c: f64, d: f64, e: f64,
   }
   left = <i32>max(0.0, min(<f64>width, Math.floor(x0)));
   right = <i32>max(0.0, min(<f64>width, Math.ceil(x1)));
-  top = <i32>max(0.0, min(<f64>height, Math.floor(y0)));
-  bottom = <i32>max(0.0, min(<f64>height, Math.ceil(y1)));
+  top = <i32>max(<f64>bandTop, min(<f64>bandBottom, Math.floor(y0)));
+  bottom = <i32>max(<f64>bandTop, min(<f64>bandBottom, Math.ceil(y1)));
   return right > left && bottom > top;
 }
 
 function openSheet(sheet: i32): void {
-  const row = TEXTURES + (<usize>sheet << 4);
-  texels = load<u32>(row);
-  format = load<i32>(row, 4);
-  sheetWidth = load<i32>(row, 8);
-  sheetHeight = load<i32>(row, 12);
+  const row = SHEETS + <usize>sheet * 12;
+  places = placeOf(sheet, 0);
+  format = load<i32>(row);
+  sheetWidth = load<i32>(row, 4);
+  sheetHeight = load<i32>(row, 8);
   across = (sheetWidth + 3) >> 2;
 }
 
@@ -505,7 +557,7 @@ function triangle(): void {
 /* one line of looks at the texture */
 function looks(line: i32, first: i32, last: i32, y: f64): void {
   const n = <f64>samples;
-  const row = layer + ((<usize>(line / samples) * width) << 4);
+  const row = layer + ((<usize>(line / samples - bandTop) * width) << 4);
   const share = <f32>(1.0 / (255.0 * 255.0 * n * n));
   const du = ux / n;
   const dv = vx / n;
@@ -556,8 +608,8 @@ function lay(row: usize): void {
   const one = f32x4.splat(1);
   const zero = f32x4.splat(0);
   for (let y = top; y < bottom; y++) {
-    let from = layer + ((<usize>y * width + left) << 4);
-    let at = canvas + ((<usize>y * width + left) << 4);
+    let from = layer + ((<usize>(y - bandTop) * width + left) << 4);
+    let at = canvas + ((<usize>(y - bandTop) * width + left) << 4);
     for (let x = left; x < right; x++, from += 16, at += 16) {
       const own = f32x4.mul(v128.load(from), tint);
       const a = f32x4.extract_lane(own, 3);
@@ -591,71 +643,81 @@ const EDGE: f32 = 0.22;
 const CURVE = 256;
 const LOOK_FLOATS = 3 * CURVE + 8;
 
-/** Grades the canvas and cuts it to the ground. The input holds, `at` bytes in, the look, then a
- * square of the ground each byte, the bottom row first. Gives where the pixels are, or why not. */
-export function finish(at: i32, squaresAcross: i32, squaresUp: i32): i32 {
-  const look = input + at;
+/* the look, how far each square is from the open ground, from the rest, and from a hidden place */
+let look: usize = 0;
+let outside: usize = 0;
+let inside: usize = 0;
+let hidden: usize = 0;
+let squaresWide: i32 = 0;
+let squaresHigh: i32 = 0;
+
+function readLook(at: i32, squaresAcross: i32, squaresUp: i32): i32 {
+  look = input + at;
   const squares = look + LOOK_FLOATS * 4;
   const count = <usize>squaresAcross * squaresUp;
   if (at < 0 || squaresAcross < 2 || squaresUp < 2 || squares + count > inputEnd) return BAD_SIZE;
-  /* the layer is as big as four of these when a square is at least a pixel: asked for, not assumed */
-  const outside = layer;
-  if (!fits(outside + 3 * (count << 2))) return NO_MEMORY;
-  const inside = outside + (count << 2);
-  const hidden = inside + (count << 2);
+  outside = end;
+  inside = outside + (count << 2);
+  hidden = inside + (count << 2);
+  if (!fits(hidden + (count << 2))) return NO_MEMORY;
+  squaresWide = squaresAcross;
+  squaresHigh = squaresUp;
   distances(squares, squaresAcross, squaresUp, outside, REACHED, true);
   distances(squares, squaresAcross, squaresUp, inside, REACHED, false);
   distances(squares, squaresAcross, squaresUp, hidden, HIDDEN, true);
-  const saturation = load<f32>(look, 3 * CURVE * 4);
   const lift = <f64>load<f32>(look, 3 * CURVE * 4 + 4);
-  const colours = look + 3 * CURVE * 4 + 8;
   for (let i = 0; i < LIFTS; i++) store<f32>(LIFTED + (i << 2), <f32>(1 - Math.pow(1 - <f64>i / (LIFTS - 1), lift)));
-  const acrossEach = <f32>squaresAcross / <f32>width;
-  const upEach = <f32>squaresUp / <f32>height;
-  for (let y = 0; y < height; y++)
+  return OK;
+}
+
+/* grades the band and cuts it to the ground */
+function finish(): void {
+  const saturation = load<f32>(look, 3 * CURVE * 4);
+  const colours = look + 3 * CURVE * 4 + 8;
+  const acrossEach = <f32>squaresWide / <f32>width;
+  const upEach = <f32>squaresHigh / <f32>height;
+  for (let y = bandTop; y < bandBottom; y++)
     for (let x = 0; x < width; x++) {
-      const pixel = <usize>y * width + x;
-      const out = canvas + (pixel << 2);
-      const sx = min(<f32>squaresAcross - 1.001, max(<f32>0, (<f32>x + 0.5) * acrossEach - 0.5));
-      const sy = min(<f32>squaresUp - 1.001, max(<f32>0, (<f32>(height - y) - 0.5) * upEach - 0.5));
-      const far = near(outside, squaresAcross, sx, sy) - near(inside, squaresAcross, sx, sy);
-      const alpha = near(hidden, squaresAcross, sx, sy) < CLEAR ? <f32>0 : clamp((RIM - far) / FADE);
-      if (alpha <= 0) { store<u32>(out, 0); continue; }
-      const from = canvas + (pixel << 4);
+      const to = out + ((<usize>y * width + x) << 2);
+      const sx = min(<f32>squaresWide - 1.001, max(<f32>0, (<f32>x + 0.5) * acrossEach - 0.5));
+      const sy = min(<f32>squaresHigh - 1.001, max(<f32>0, (<f32>(height - y) - 0.5) * upEach - 0.5));
+      const far = near(outside, squaresWide, sx, sy) - near(inside, squaresWide, sx, sy);
+      const alpha = near(hidden, squaresWide, sx, sy) < CLEAR ? <f32>0 : clamp((RIM - far) / FADE);
+      if (alpha <= 0) { store<u32>(to, 0); continue; }
+      const from = canvas + ((<usize>(y - bandTop) * width + x) << 4);
       const r = graded(look, from, 0);
       const g = graded(look, from, 1);
       const b = graded(look, from, 2);
       const light: f32 = 0.22 * r + 0.707 * g + 0.071 * b;
       const base: f32 = far < 0 ? 1 : max(<f32>0, 1 - far / RIM * 0.5);
       const line: f32 = min(<f32>1, max(<f32>0, 1 - abs(far) / EDGE) * 1.4);
-      store<u8>(out, final(colours, 0, light + (r - light) * saturation, base, line));
-      store<u8>(out, final(colours, 1, light + (g - light) * saturation, base, line), 1);
-      store<u8>(out, final(colours, 2, light + (b - light) * saturation, base, line), 2);
-      store<u8>(out, <u8>nearest(alpha * 255), 3);
+      store<u8>(to, final(colours, 0, light + (r - light) * saturation, base, line));
+      store<u8>(to, final(colours, 1, light + (g - light) * saturation, base, line), 1);
+      store<u8>(to, final(colours, 2, light + (b - light) * saturation, base, line), 2);
+      store<u8>(to, <u8>nearest(alpha * 255), 3);
     }
-  return <i32>canvas;
 }
 
 /** The finished picture at half its size, whose sides are even: where its pixels are, or why not. */
 export function halve(): i32 {
   if ((width | height) & 1) return BAD_SIZE;
   const row = <usize>width << 2;
-  const small = canvas + row * height;
-  let out = small;
+  const small = out + row * height;
+  let to = small;
   for (let y = 0; y < height; y += 2)
-    for (let x = 0; x < width; x += 2, out += 4) {
-      const at = canvas + row * y + (x << 2);
+    for (let x = 0; x < width; x += 2, to += 4) {
+      const at = out + row * y + (x << 2);
       const a = <u32>load<u8>(at, 3);
       const b = <u32>load<u8>(at, 7);
       const c = <u32>load<u8>(at + row, 3);
       const d = <u32>load<u8>(at + row, 7);
       const alpha = a + b + c + d;
-      store<u32>(out, 0);
+      store<u32>(to, 0);
       if (!alpha) continue;
       /* a clear pixel's colour says nothing */
       for (let k = 0; k < 3; k++)
-        store<u8>(out + k, <u8>((a * load<u8>(at + k) + b * load<u8>(at + k, 4) + c * load<u8>(at + row + k) + d * load<u8>(at + row + k, 4) + (alpha >> 1)) / alpha));
-      store<u8>(out, <u8>((alpha + 2) >> 2), 3);
+        store<u8>(to + k, <u8>((a * load<u8>(at + k) + b * load<u8>(at + k, 4) + c * load<u8>(at + row + k) + d * load<u8>(at + row + k, 4) + (alpha >> 1)) / alpha));
+      store<u8>(to, <u8>((alpha + 2) >> 2), 3);
     }
   return <i32>small;
 }

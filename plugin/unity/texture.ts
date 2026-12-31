@@ -76,13 +76,21 @@ function unpackBlock(data: Uint8Array, at: number): Uint8Array {
     return out;
 }
 
+/* a few rows of blocks of the widest texture: a sprite is cut row by row, and unpacked they take many
+ * times what the texture does */
+const MOST_UNPACKED = 4096;
+
 function inBlocks(data: Uint8Array, width: number): CopyPixel {
     const across = Math.ceil(width / SIDE);
     const unpacked = new Map<number, Uint8Array>();
     return (x, y, out, at) => {
         const block = (y >> 2) * across + (x >> 2);
-        const pixels = unpacked.get(block) ?? unpackBlock(data, block * BLOCK_BYTES);
-        unpacked.set(block, pixels);
+        let pixels = unpacked.get(block);
+        if (!pixels) {
+            if (unpacked.size >= MOST_UNPACKED) unpacked.clear();
+            pixels = unpackBlock(data, block * BLOCK_BYTES);
+            unpacked.set(block, pixels);
+        }
         const from = ((y & 3) * SIDE + (x & 3)) * PIXEL_BYTES;
         for (let k = 0; k < PIXEL_BYTES; k++) out[at + k] = pixels[from + k] ?? 0;
     };

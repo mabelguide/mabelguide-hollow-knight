@@ -163,7 +163,7 @@ and the picture has nothing in it that a player on a new save couldn't see there
 - **HK-56** Building makes two pictures of each room, the second twice the first, and an area's map says of each
   where it lies on the drawing, so that the app can show them from twice its size on. A room the game's map has
   more than three times out of its shape has none, and keeps its flat drawing. The pictures come after the
-  maps, a few rooms at a time; without the files they are drawn from, the maps are built and it is said.
+  maps, a room at a time; without the files they are drawn from, the maps are built and it is said.
 - **HK-57** A picture is the room's scenery as its scene has it: each sprite where it is, from the back to the front,
   in its colour and the room's own light, without what hangs before the player or the dark round them. It
   ends a little past the open ground, along a light line in the area's colour, and is lifted out of the

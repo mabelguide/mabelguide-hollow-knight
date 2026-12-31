@@ -15,28 +15,21 @@ import { liftOf, type RoomPainter } from './room-paint.js';
 import { sceneryOf } from './room-scenery.js';
 import { ROOMS, type RoomRow } from './rooms.js';
 
-/* The rooms as the game draws them, a few to each part of a build: a part that fails takes no more
- * than those with it, and the player's own room comes soon. */
+/* The rooms as the game draws them, each a part of the build: no more than one room's pictures are
+ * held at once, a part that fails takes no other with it, and the player's own room comes first. */
 
-const ROOMS_A_PART = 6;
-
-interface RoomsPart extends AssetDescriptor {
-    readonly rooms: readonly RoomRow[];
+interface RoomPart extends AssetDescriptor {
+    readonly room: RoomRow;
 }
 
-export const ROOM_PARTS: readonly RoomsPart[] = AREAS.flatMap(area => {
-    const rooms = ROOMS.filter(r => r.area === area.id);
-    const count = Math.ceil(rooms.length / ROOMS_A_PART);
-    return Array.from({ length: count }, (_, n): RoomsPart => {
-        const own = rooms.slice(n * ROOMS_A_PART, (n + 1) * ROOMS_A_PART);
-        return {
-            id: `rooms-${area.id}-${n + 1}`,
-            label: `Rooms of ${area.name}, ${n + 1} of ${count}`,
-            locations: own.map(r => roomKey(r.scene)),
-            rooms: own,
-        };
-    });
-});
+export const ROOM_PARTS: readonly RoomPart[] = AREAS.flatMap(area =>
+    ROOMS.filter(r => r.area === area.id).map((room, n, rooms) => ({
+        id: `rooms-${area.id}-${n + 1}`,
+        label: `Rooms of ${area.name}, ${n + 1} of ${rooms.length}`,
+        locations: [roomKey(room.scene)],
+        room,
+    })),
+);
 
 /* they are looked at closely, and are soft and full of colour: any smaller shows */
 const QUALITY = 82;

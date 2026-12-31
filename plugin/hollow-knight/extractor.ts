@@ -44,9 +44,9 @@ class Source {
         return this.map;
     }
 
-    buildRooms(scenes: ReadonlySet<string>): AssetOutput[] {
+    buildRoom(scene: string): AssetOutput[] {
         this.painter ??= new RoomPainter(this.game, wasmModule(MODULE));
-        const rooms = this.gameMap.rooms.filter(r => scenes.has(r.scene));
+        const rooms = this.gameMap.rooms.filter(r => r.scene === scene);
         return buildRoomPictures(this.game, rooms, this.drawings, this.painter);
     }
 
@@ -134,7 +134,7 @@ export function hollowKnightExtractor(): AssetExtractor {
             const source = open(inputs);
             if (id === PICTURES_ID) return buildItemPictures(source.game);
             const part = ROOM_PARTS.find(p => p.id === id);
-            if (part) return source.buildRooms(new Set(part.rooms.map(r => r.scene)));
+            if (part) return source.buildRoom(part.room.scene);
             return id === WHOLE_MAP_ID ? buildWhole(source) : buildArea(source, areaById(id));
         },
     };

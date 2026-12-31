@@ -101,16 +101,15 @@ describe('the rooms close up (HK-56)', () => {
     });
 
     it('HK-56: the parts of the build have every room once, after the maps, by its area’s name', () => {
-        const rooms = ROOM_PARTS.flatMap(p => p.rooms.map(r => r.scene));
+        const rooms = ROOM_PARTS.map(p => p.room.scene);
         expect([...rooms].sort()).toEqual(ROOMS.map(r => r.scene).sort());
         expect(new Set(ROOM_PARTS.map(p => p.id)).size).toBe(ROOM_PARTS.length);
-        for (const { label, rooms: own } of ROOM_PARTS) {
+        for (const { label, room } of ROOM_PARTS) {
             const area = need(
-                AREAS.find(a => a.id === own[0]?.area),
+                AREAS.find(a => a.id === room.area),
                 label,
             );
             expect(label).toContain(area.name);
-            expect(own.every(r => r.area === area.id)).toBe(true);
         }
     });
 

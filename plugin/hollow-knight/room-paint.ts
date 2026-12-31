@@ -35,8 +35,13 @@ const READ = new Set([RGBA32, DXT5, BC7]);
 const SHAPE_WORDS = 5;
 const DRAWING_WORDS = 16;
 const WORD_BYTES = 4;
-/* textures are kept from room to room: a file can be read only a few times over in one run */
-const MOST_TEXTURE_BYTES = 256 * 1024 * 1024;
+/* a texture is read in strips of this many rows, the ones a room is cut from */
+const STRIP_ROWS = 128;
+/* a look at a pixel looks at those beside it */
+const BESIDE_ROWS = 4;
+/* strips are kept from room to room: a file can be read only a few times over in one run, and a
+ * smaller budget goes past that when one builder has all the rooms */
+const MOST_TEXTURE_BYTES = 64 * 1024 * 1024;
 /* the most the core hands over at once */
 const MOST_READ_BYTES = 64 * 1024 * 1024;
 
@@ -111,19 +116,36 @@ export interface RoomToPaint {
 
 const keyOf = ({ file, id }: FoundObject): string => `${file.name}:${id}`;
 
-interface Held {
-    /** the module's; null for one packed in a way it can't read */
+/** A texture the module knows: its number there, null for one packed in a way it can't read. */
+interface Known {
     readonly number: number | null;
+    readonly found: ReturnType<typeof findTexture>;
+}
+
+interface Strip {
+    readonly known: Known;
+    readonly n: number;
+}
+
+interface Held extends Strip {
     readonly size: number;
     /** which room used it last, counted as they come */
     usedIn: number;
 }
 
+/* the strips of its texture a sprite is cut from */
+function* stripsOf({ place }: OnSheet, rows: number): Iterable<number> {
+    const from = Math.max(0, Math.floor(place.from[1]) - BESIDE_ROWS);
+    const to = Math.min(rows, Math.ceil(place.from[1] + place.size[1]) + BESIDE_ROWS);
+    for (let n = Math.floor(from / STRIP_ROWS); n * STRIP_ROWS < to; n++) yield n;
+}
+
 export class RoomPainter {
     private readonly atlases: Atlases;
     private readonly shapes = new Map<string, Shape>();
-    /** the textures the module holds, and those it can't read */
-    private readonly textures = new Map<string, Held>();
+    private readonly textures = new Map<string, Known>();
+    /** the strips the module holds */
+    private readonly strips = new Map<string, Held>();
     private rooms = 0;
 
     constructor(
@@ -144,8 +166,15 @@ export class RoomPainter {
         const input = this.inputOf(drawings, room, height);
         const at = this.call(name, 'room', input.bytes.length, width, height);
         this.module.write(at, input.bytes);
-        this.call(name, 'paint', input.shapes, drawings.length);
-        const pixels = this.call(name, 'finish', input.groundAt, grid.width, grid.height);
+        const pixels = this.call(
+            name,
+            'paint',
+            input.shapes,
+            drawings.length,
+            input.groundAt,
+            grid.width,
+            grid.height,
+        );
         const small = { width: width / 2, height: height / 2 };
         const pixelsOf = (at: number, size: { width: number; height: number }) =>
             this.read(at, size.width * size.height * PIXEL_BYTES);
@@ -186,46 +215,58 @@ export class RoomPainter {
     /* What the room's drawings are cut from, in place of what no room has used for longest. */
     private load(name: string, drawings: readonly Drawing[]): void {
         this.rooms++;
-        const wanted = new Map(drawings.map(({ sheet }) => [keyOf(sheet.texture), sheet.texture]));
-        const missing: Array<readonly [key: string, found: ReturnType<typeof findTexture>]> = [];
-        let bytes = this.call(name, 'held');
-        for (const [key, texture] of wanted) {
-            const held = this.textures.get(key);
-            if (held) held.usedIn = this.rooms;
-            else {
-                const found = findTexture(texture);
-                missing.push([key, found]);
-                bytes += found.size;
+        const missing = new Map<string, Strip>();
+        for (const { sheet } of drawings) {
+            const known = this.knownOf(name, sheet);
+            if (known.number === null) continue;
+            for (const n of stripsOf(sheet, known.found.height)) {
+                const key = `${known.number}:${n}`;
+                const held = this.strips.get(key);
+                if (held) held.usedIn = this.rooms;
+                else missing.set(key, { known, n });
             }
         }
-        const oldest = [...this.textures]
-            .filter(([, held]) => held.number !== null && held.usedIn !== this.rooms)
-            .sort(([, a], [, b]) => a.usedIn - b.usedIn);
-        for (const [key, { number, size }] of oldest) {
-            if (bytes <= this.mostTextureBytes || number === null) break;
-            this.call(name, 'drop', number);
-            this.textures.delete(key);
-            bytes -= size;
-        }
-        for (const [key, found] of missing) {
-            const { width, height, format, stream, offset, size } = found;
-            const number = READ.has(format)
-                ? this.call(
-                      name,
-                      'texture',
-                      this.game.handleOf(stream),
-                      offset,
-                      format,
-                      width,
-                      height,
-                  )
-                : null;
-            this.textures.set(key, { number, size, usedIn: this.rooms });
+        this.makeRoom(
+            name,
+            [...missing.values()].reduce((sum, m) => sum + bytesOf(m), 0),
+        );
+        for (const [key, { known, n }] of missing) {
+            const { stream, offset } = known.found;
+            const handle = this.game.handleOf(stream);
+            const size = this.call(name, 'strip', need(known.number, key), n, handle, offset);
+            this.strips.set(key, { known, n, size, usedIn: this.rooms });
         }
     }
 
+    private makeRoom(name: string, bytes: number): void {
+        let over = this.call(name, 'held') + bytes - this.mostTextureBytes;
+        if (over <= 0) return;
+        const oldest = [...this.strips]
+            .filter(([, held]) => held.usedIn !== this.rooms)
+            .sort(([, a], [, b]) => a.usedIn - b.usedIn);
+        for (const [key, { known, n, size }] of oldest) {
+            if (over <= 0) break;
+            this.call(name, 'drop', need(known.number, key), n);
+            this.strips.delete(key);
+            over -= size;
+        }
+        this.call(name, 'pack');
+    }
+
+    private knownOf(name: string, { texture }: OnSheet): Known {
+        const key = keyOf(texture);
+        const held = this.textures.get(key);
+        if (held) return held;
+        const found = findTexture(texture);
+        const { width, height, format } = found;
+        const number = READ.has(format) ? this.call(name, 'sheet', format, width, height) : null;
+        const known = { number, found };
+        this.textures.set(key, known);
+        return known;
+    }
+
     private numberOf({ texture }: OnSheet): number | null {
-        return need(this.textures.get(keyOf(texture)), 'a texture that isn’t loaded').number;
+        return need(this.textures.get(keyOf(texture)), 'a texture that isn’t known').number;
     }
 
     /* shapes, drawings, their corners and triangles, the look, the ground: `room-paint.as` says how */
@@ -268,6 +309,12 @@ export class RoomPainter {
         bytes.set(squares, groundAt + look.length * WORD_BYTES);
         return { bytes, shapes: shapes.length, groundAt };
     }
+}
+
+/* a strip's part of its texture, which is as many bytes a row all the way down */
+function bytesOf({ known: { found }, n }: Strip): number {
+    const rows = Math.min(STRIP_ROWS, found.height - n * STRIP_ROWS);
+    return Math.ceil((found.size * rows) / found.height);
 }
 
 const padded = (at: number): number => (at + 3) & ~3;

@@ -99,6 +99,33 @@ describe('a room’s picture (HK-57)', () => {
         expect(picture.missed).toBe(0);
     });
 
+    it('HK-57: is the same wherever the bands it is painted in begin and end', async () => {
+        const pixels = Array.from({ length: 16 }, (_, i) => [i * 16, 255 - i * 9, i * 5, 255]);
+        const askew = { a: 14, b: 6, c: -9, d: 44, e: 2, f: 11 };
+        const pieces = [
+            { at: askew },
+            { at: { ...askew, a: 7, f: 9 }, colour: [1, 1, 1, 0.4] as const },
+            { at: { ...askew, d: 30 }, material: 'UIBlendScreen' },
+        ];
+        /* the same tall room from the bottom, and from three units up: 48 pixels, not a whole band */
+        const from = async (bottom: number) => {
+            const height = (20 - bottom) * 4;
+            const cells = new Uint8Array(SIDE * height).fill(OPEN_SQUARE);
+            const grid = { width: SIDE, height, cells };
+            return paint({
+                pixels: pixels.flat(),
+                pieces,
+                room: { grid, from: [0, bottom] },
+            });
+        };
+        const [whole, upper] = [await from(0), await from(3)];
+        expect([whole.height, upper.height]).toEqual([320, 272]);
+        const rows = PIXELS * 4 * 256;
+        const shown = whole.pixels.subarray(0, rows);
+        expect(new Set(shown).size).toBeGreaterThan(50);
+        expect(Buffer.from(shown).equals(Buffer.from(upper.pixels.subarray(0, rows)))).toBe(true);
+    });
+
     it('HK-57: has each sprite the way up it is, where it is, and flipped where it is', async () => {
         /* its left half red, its right green; the top row brighter */
         const pixels = Array.from({ length: 16 }, (_, i) => {
@@ -189,6 +216,33 @@ describe('a room’s picture (HK-57)', () => {
         expect(inkAt(dark, MIDDLE)).toEqual([26, 26, 26, 255]);
         const dim = await paint({ pixels: repeat([40, 40, 40, 255]), room: { lift } });
         expect(inkAt(dim, MIDDLE)[0]).toBeGreaterThan(80);
+    });
+
+    it('HK-57: has a sprite whole that lies over the edge of what is read of its texture at once', async () => {
+        const rows = 200;
+        const folder = new FakeFolder();
+        /* each row its own shade */
+        const at = folder.stream(
+            Array.from({ length: rows }, (_, y) => repeat([y, 0, 0, 255]).slice(0, 16)).flat(),
+        );
+        const sheet = folder.resources.object(CLASS.texture, texture([4, rows], RGBA32, at));
+        const from = [0, 0] as const;
+        const id = folder.resources.object(
+            CLASS.sprite,
+            sprite('tall', [0.4, rows / 10], [2, rows / 2], { texture: sheet, from }),
+        );
+        const game = new UnityGame(await wasmInputs(folder.files()));
+        /* the whole sprite is the room's height: 64 pixels of 200 rows */
+        const place = { ...PIECE.at, d: 40 / rows };
+        const piece = { ...PIECE, at: place, sprite: { file: game.file('resources.assets'), id } };
+        const picture = new RoomPainter(game, wasmModule(MODULE)).paint({
+            ...ROOM,
+            pieces: [piece],
+        });
+        for (let row = 4; row < PIXELS - 4; row++) {
+            const [red = 0] = inkAt(picture, [2, ((row + 0.5) / PIXELS) * 4]);
+            expect(Math.abs(red - ((row + 0.5) / PIXELS) * rows)).toBeLessThan(3);
+        }
     });
 
     it('HK-57: is the same whatever was painted before it, with room for only some of the textures', async () => {
