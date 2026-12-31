@@ -2,13 +2,14 @@
   "id": "hollow-knight",
   "name": "Hollow Knight",
   "author": "Ryandev",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "sdkApi": 5,
   "minSdk": "0.59.0",
   "credits": [],
   "games": [
     {
       "id": "hollow-knight",
+      "mapsSince": "0.2.0",
       "title": "Hollow Knight",
       "inputs": [
         {
