@@ -74,6 +74,13 @@ function filesOf(game: string): InputFile[] {
         });
 }
 
+/*
+ * The game without the pixels its rooms are drawn with: the maps are laid out the same and only not
+ * painted, which takes the builder's own WebAssembly.
+ */
+const unpaintedFilesOf = (game: string) =>
+    filesOf(game).filter(({ name }) => !name.endsWith('/sharedassets0.assets.resS'));
+
 /* the middle of every square a player can stand in: open, with ground under it */
 function floorsOf(file: RoomFile): Point[] {
     const seen = openGroundOf(file).grid;
@@ -496,7 +503,9 @@ describe('HK-08: a room is drawn to where the player can be', () => {
     it.runIf(GAME)(
         'HK-08, HK-20: cuts no floor, door or pin of any room of the game, and the arrow stands on each one’s floor',
         () => {
-            const { rooms, floors, cut, lost, gap, gapWhole } = cutFrom(filesOf(GAME ?? ''));
+            const { rooms, floors, cut, lost, gap, gapWhole } = cutFrom(
+                unpaintedFilesOf(GAME ?? ''),
+            );
             expect(cut).toEqual([]);
             expect(lost).toEqual([]);
             expect(rooms).toBe(ROOMS.length);
@@ -511,7 +520,7 @@ describe('HK-08: a room is drawn to where the player can be', () => {
         'HK-39, HK-41: every step’s mark and every errand’s is on the maps of the real game',
         () => {
             const extractor = hollowKnightExtractor();
-            const files = filesOf(GAME ?? '');
+            const files = unpaintedFilesOf(GAME ?? '');
             const pinsOn = new Map(
                 AREAS.map(({ id }) => {
                     const outputs = extractor.buildAsset(id, files);
