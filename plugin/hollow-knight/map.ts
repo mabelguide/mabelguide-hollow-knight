@@ -288,7 +288,7 @@ export function buildAreaMap(
                         headingSign: 1,
                         landmarks: [...cornersOf(paper, fit), ...pins.map(p => pinIn(p, fit))],
                         exploredWhen: explored(plans),
-                        ...{ closeUp },
+                        closeUp,
                         ...(Object.keys(secretWhen).length > 0 ? { secretWhen } : {}),
                     },
                 ],

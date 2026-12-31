@@ -170,6 +170,10 @@ interface CloseUp {
     >;
 }
 
+/* every room's page repeats its area's list, and a phone loads them all: finer than this is no
+ * part of a pixel that shows at the closest zoom */
+const hundredth = (at: number): number => Math.round(at * 100) / 100;
+
 /** What the map says of the pictures: where each lies on its drawing, and how big it is. */
 export function closeUpOf(plans: readonly RoomPlan[], paper: Fit, drawings: Ink): CloseUp {
     const cells = plans.flatMap(plan => {
@@ -177,7 +181,12 @@ export function closeUpOf(plans: readonly RoomPlan[], paper: Fit, drawings: Ink)
         return partsOf(plan, drawings).map(({ cell, from, squares }) => {
             const [w, h] = [squares.width / PER_UNIT, squares.height / PER_UNIT];
             const [x, y] = put(fit, [from[0], from[1] + h]);
-            const box: [number, number, number, number] = [x, y, w * fit.sx, h * fit.sy];
+            const box: [number, number, number, number] = [
+                hundredth(x),
+                hundredth(y),
+                hundredth(w * fit.sx),
+                hundredth(h * fit.sy),
+            ];
             const [width, height] = [w * PIXELS_A_UNIT, h * PIXELS_A_UNIT];
             const { half, full } = pictureIds(cell);
             const images = [

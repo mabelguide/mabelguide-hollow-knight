@@ -76,6 +76,9 @@ describe('the rooms close up (HK-56)', () => {
             expect(two).toHaveLength(2);
             expect((two[0]?.width ?? 0) * 2).toBe(two[1]?.width);
         }
+        /* no longer than they need be: they are said again for every room */
+        for (const { box } of Object.values((await build({ squeeze: 1.37 })).cells))
+            for (const n of box) expect(`${n}`).toMatch(/^\d+(\.\d{1,2})?$/);
         /* a tap on a room's name goes to 2.1 times: past it */
         expect(from).toBeGreaterThan(1);
         expect(from).toBeLessThan(2.1);
