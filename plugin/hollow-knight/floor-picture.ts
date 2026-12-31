@@ -2,15 +2,16 @@ import type { AssetOutput, FloorplanDrawingOutput } from '@mabelguide/sdk';
 import type { Picture } from '../unity/cut-sprite.js';
 import type { UnityGame } from '../unity/game-files.js';
 import type { Scene } from '../unity/scene.js';
-import { boxOn, partsOf } from './close-ups.js';
+import { boxOn, partsOf, type Part } from './close-ups.js';
 import type { FirstLook } from './first-look.js';
 import type { Fit } from './frame.js';
 import type { Box } from './game-map.js';
 import { Grid, PER_UNIT } from './grid.js';
 import type { Drawings } from './map-pictures.js';
 import { outlinesOf, TRUE } from './outline.js';
-import { fitOf, pathPoint, type CoveredPlan } from './room-drawing.js';
-import { readRoomLight } from './room-light.js';
+import { cellsOf, fitOf, pathPoint, type CoveredPlan } from './room-drawing.js';
+import { readRoomLight, type RoomLight } from './room-light.js';
+import type { Piece } from './room-scenery.js';
 import { liftOf, type PixelBox, type RoomFloor, type RoomPainter } from './room-paint.js';
 import { paintedMap } from './room-pictures.js';
 import { sceneryOf } from './room-scenery.js';
@@ -44,8 +45,19 @@ export interface FloorTools {
 /* a hidden place's number is far under this (`open-ground.ts`) */
 const GROUPS_A_ROOM = 256;
 
+/** A room read, and not laid yet. */
+export interface ReadRoom {
+    readonly plan: CoveredPlan;
+    readonly parts: readonly Part[];
+    readonly pieces: readonly Piece[];
+    readonly light: RoomLight;
+}
+
+/* an area with nothing in it: the app cuts a cell that has none to its outline, and what is drawn
+ * there can be another cell's */
+const NOTHING = 'M0 0Z';
+
 interface LaidCell {
-    readonly cell: string;
     readonly number: number;
     readonly box: PixelBox;
 }
@@ -53,7 +65,8 @@ interface LaidCell {
 export class FloorPicture {
     private readonly floor: RoomFloor;
     private readonly size: { readonly width: number; readonly height: number };
-    private readonly cells: LaidCell[] = [];
+    /** every cell of its rooms, null for one that shows nothing */
+    private readonly cells = new Map<string, LaidCell | null>();
     private rooms = 0;
 
     constructor(
@@ -69,38 +82,51 @@ export class FloorPicture {
         this.floor = tools.painter.openFloor(id, this.size.width, this.size.height);
     }
 
-    add(plan: CoveredPlan, { scene, first }: OpenRoom): void {
-        const { covered, room } = plan;
-        /* what is hidden there can't be told: its picture could show it */
-        if (covered === null) return;
+    /** What there is of a room to lay, null where what is hidden in it can't be told: its picture could
+     * show it. */
+    read(plan: CoveredPlan, { scene, first }: OpenRoom): ReadRoom | null {
+        const { covered } = plan;
+        if (covered === null) return null;
         const { game, drawings } = this.tools;
-        const { pieces } = sceneryOf(game, scene, first);
-        const light = readRoomLight(game, scene.file);
-        const lift = liftOf(room.area);
+        return {
+            plan,
+            parts: partsOf({ ...plan, covered }, drawings),
+            pieces: sceneryOf(game, scene, first).pieces,
+            light: readRoomLight(game, scene.file),
+        };
+    }
+
+    /** Says a room is on this map: until it is laid, it shows nothing. */
+    expect(plan: CoveredPlan): void {
+        for (const cell of cellsOf(plan)) this.cells.set(cell, null);
+    }
+
+    lay({ plan, parts, pieces, light }: ReadRoom): void {
+        const { scene: name, area } = plan.room;
+        const lift = liftOf(area);
         const group = this.rooms++ * GROUPS_A_ROOM;
         const fit = fitOf(plan, this.paper.fit);
-        for (const part of partsOf({ ...plan, covered }, drawings)) {
+        for (const part of parts) {
             const { cell, from, squares: grid, pocket, isPlace } = part;
             const box = this.inPixels(boxOn(part, fit));
             const number = this.floor.lay(
-                { name: room.scene, pieces, light, lift, from, grid },
+                { name, pieces, light, lift, from, grid },
                 { box, group: group + (pocket ?? -1) + 1, isPlace },
             );
-            if (number !== null) this.cells.push({ cell, number, box: this.whole(box) });
+            /* null for one with a picture that isn't read: the room's own part of the build has the
+             * same pictures, and fails with why */
+            if (number !== null) this.cells.set(cell, { number, box: this.whole(box) });
         }
     }
 
     /** The picture, and what of it is each cell's. */
     finish(): { readonly image: AssetOutput; readonly shapes: AreaShapes } {
         this.floor.part();
-        const rows = this.cells.flatMap(laid => {
-            const path = this.shapeOf(laid);
-            return path === '' ? [] : [{ cell: laid.cell, path }];
-        });
+        const paths = [...this.cells.values()].map(laid => (laid && this.shapeOf(laid)) || NOTHING);
         const picture: Picture = this.floor.close();
         return {
             image: paintedMap(this.id, picture),
-            shapes: { cellAreas: true, paths: rows.map(r => r.path), cells: rows.map(r => r.cell) },
+            shapes: { cellAreas: true, paths, cells: [...this.cells.keys()] },
         };
     }
 

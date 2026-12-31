@@ -128,7 +128,7 @@ const IN_THE_OPEN = new Set(['pin_backer_ghost', 'pin_spa']);
  * for what it marks is behind that, else the nearest open ground. The game's map is drawn by hand,
  * and a mark on it can be far from anything of the room itself. */
 export function onGround(
-    plan: Parameters<typeof fitOf>[0] & Pick<RoomPlan, 'ways' | 'openAt'>,
+    plan: Parameters<typeof fitOf>[0] & Pick<RoomPlan, 'ways' | 'openAt' | 'pocketAt'>,
     { kind, at }: { readonly kind: string; readonly at: Point },
     paper: Fit,
 ): Point {
@@ -136,7 +136,10 @@ export function onGround(
     const own = takeBack(fit, at);
     const open = plan.openAt(own);
     if (apart(open, own) <= ON_GROUND_WITHIN) return at;
-    const doors = IN_THE_OPEN.has(kind) ? [] : plan.ways.filter(({ to }) => !findRoom(to));
+    /* one in a hidden place would say where that is */
+    const doors = IN_THE_OPEN.has(kind)
+        ? []
+        : plan.ways.filter(w => !findRoom(w.to) && plan.pocketAt(w.at) === null);
     const [door] = doors.map(w => put(fit, w.at)).sort((a, b) => apart(a, at) - apart(b, at));
     return door ?? put(fit, open);
 }

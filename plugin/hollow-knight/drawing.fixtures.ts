@@ -1,4 +1,4 @@
-import { guardNotNull, type FloorplanDrawingOutput, type LocationMeta } from '@mabelguide/sdk';
+import { guardNotNull, type FloorplanDrawingOutput, type LocationMeta, type MapLayer } from '@mabelguide/sdk';
 import { need } from '../unity/need.js';
 import type { Point } from '../unity/scene.js';
 
@@ -53,4 +53,36 @@ export function readDrawing({ layers }: FloorplanDrawingOutput) {
         isDrawn: (cell: string, at: Point) =>
             shapes.some(s => s.cell === cell && holds(s.shape, at)),
     };
+}
+
+/**
+ * Which cells a map's picture is cut to at a point, by the app's own rule (its MAP-590): a cell is the
+ * area the drawing gives it, and one with none is all that the outline draws of it, lines too.
+ */
+export function readCut(
+    { layers, ...rest }: FloorplanDrawingOutput,
+    map: Pick<MapLayer, 'exploredWhen' | 'secretWhen'>,
+) {
+    const isNamed = (cell = '') =>
+        [map.exploredWhen, map.secretWhen].some(when => when && Object.hasOwn(when, cell));
+    const areas = layers.filter(l => l.cellAreas);
+    const withArea = new Set(areas.flatMap(l => l.cells ?? []).filter(isNamed));
+    const cut = [
+        ...areas,
+        ...layers
+            .filter(l => !l.cellAreas)
+            .map(l => {
+                const own = l.paths.map((path, n) => ({ path, cell: l.cells?.[n] ?? '' }));
+                const left = own.filter(({ cell }) => !withArea.has(cell));
+                return { paths: left.map(r => r.path), cells: left.map(r => r.cell) };
+            }),
+    ];
+    return readDrawing({ ...rest, layers: cut.map(l => ({ ...l, fill: '#000000' })) }).cellsAt;
+}
+
+/** The cells the outline draws, and those of them with an area of the picture. */
+export function cellsIn({ layers }: FloorplanDrawingOutput) {
+    const of = (isArea: boolean) =>
+        new Set(layers.filter(l => (l.cellAreas ?? false) === isArea).flatMap(l => l.cells ?? []));
+    return { outlined: of(false), withArea: of(true) };
 }

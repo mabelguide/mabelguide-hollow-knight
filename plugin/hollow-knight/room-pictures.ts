@@ -61,7 +61,7 @@ export function buildRoomPictures(
         const first = firstLook(game, scene);
         const covered = coveredGround(open, coversOf(game, scene, first));
         const plan = { room, part: partShown(file, open.grid, room), ...open, covered };
-        const parts = isSqueezed(plan) ? [] : partsOf(plan, drawings);
+        const parts = partsOf(plan, drawings);
         if (parts.length === 0) return [];
         const { pieces } = sceneryOf(game, scene, first);
         const light = readRoomLight(game, scene.file);
@@ -80,6 +80,9 @@ export function buildRoomPictures(
                 () =>
                     `${room.scene}: ${picture.missed} pictures are packed in a way that isn't read`,
             );
+            /* painted all the same: its small picture is on the maps, and only this part says why that
+             * can't be */
+            if (isSqueezed(plan)) return [];
             const { half, full } = pictureIds(cell);
             return [paintedMap(half, picture.half), paintedMap(full, picture)];
         });

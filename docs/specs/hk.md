@@ -21,8 +21,8 @@ who knows the game says which area it is.
 - **HK-04** The benches, stag stations, trams, shops, people, springs, cocoons, Whispering Roots and
   graves the game's own map marks are pinned: a bench, a root, a cocoon and Dirtmouth's doors where the
   room's own file has them, the rest where the map marks them. One marked over nothing of its room, for the
-  game's map isn't drawn to scale, goes to the door of that room that leads off the map, and a grave or a spring to
-  the nearest open ground. A mark this version doesn't know stops the build rather than vanish.
+  game's map isn't drawn to scale, goes to the door of that room that leads off the map, never one in a hidden
+  place, and a grave or a spring to the nearest open ground. A mark this version doesn't know stops the build rather than vanish.
 - **HK-05** A grub is pinned in its room, where the game's own map has that room, and ticks when the save has one
   freed there.
 - **HK-06** A way into another area is pinned, and a tap opens that area's map.
@@ -144,6 +144,9 @@ area and on the Whole map, and what is held back zoomed in is held back zoomed o
   aren't in the folder has no picture: it is there in Outline only, and the build says so (HK-56).
 - **HK-47** A part of a room the game's map draws apart is nothing at all, not even grey, until the save lists it, as the
   game's own map waits for it; until then its room shows nothing where that part is.
+- **HK-48** Every cell the outline draws, and every one held back, has an area of its own in the picture, an empty one
+  where the picture has nothing of it: a room the game draws only in parts, one that lies under another, one whose
+  covers can't be read. The app cuts a cell with no area to its outline, which would show what others are drawn there.
 - **HK-49** Every map opens on its picture, whichever room the player is in: the arrow stands in the room itself.
 
 ## The rooms as the game draws them
@@ -158,7 +161,9 @@ the player has found that place.
 - **HK-56** Building makes two pictures of each room, the second twice the first, and an area's map says of each
   where it lies on the drawing, so that the app can show them from twice its size on. A room the game's map has
   more than three times out of its shape has none, and stays as it is zoomed out. The pictures come after the
-  maps, a room at a time; without the files they are drawn from, the maps are built and it is said.
+  maps, a room at a time; without the files they are drawn from, the maps are built and it is said. A room that is
+  read and can't be laid on a map stops that map, by its name and why, and any other that is missing from one is
+  said by the room's own part.
 - **HK-57** A picture is the room's scenery as its scene has it: each sprite where it is, from the back to the front,
   in its colour and the room's own light, without what hangs before the player or the dark round them. It
   ends a little past the open ground, along a light line in the area's colour, and is lifted out of the

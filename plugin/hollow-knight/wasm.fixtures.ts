@@ -3,6 +3,7 @@ import {
     ASSET_LIMITS,
     assetWasmFunctions,
     BytesInputSet,
+    InputSet,
     WasmInstances,
 } from '@mabelguide/sdk/host';
 import { compileModule, MODULE } from '../../tools/build-wasm.mjs';
@@ -14,9 +15,15 @@ const CALL_MS = 60_000;
 let compiled: Promise<Uint8Array<ArrayBuffer>> | null = null;
 
 /** These files as asset code gets them; the module reads them until the next call. */
-export async function wasmInputs(files: ReadonlyMap<string, Uint8Array>): Promise<InputFile[]> {
+export const wasmInputs = (files: ReadonlyMap<string, Uint8Array>): Promise<InputFile[]> =>
+    handOver(new BytesInputSet([...files].map(([name, bytes]) => ({ name, bytes }))));
+
+/** The same with the files of a folder, by their paths. */
+export const wasmFolder = (folder: string, paths: readonly string[]): Promise<InputFile[]> =>
+    handOver(new InputSet(paths, folder));
+
+async function handOver(set: BytesInputSet | InputSet): Promise<InputFile[]> {
     compiled ??= compileModule();
-    const set = new BytesInputSet([...files].map(([name, bytes]) => ({ name, bytes })));
     const instances = new WasmInstances(
         {
             modules: [{ file: MODULE, bytes: await compiled }],

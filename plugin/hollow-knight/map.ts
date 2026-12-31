@@ -28,7 +28,7 @@ import { closeUpOf } from './close-ups.js';
 import { coveredGround } from './covered-ground.js';
 import { coversOf } from './covers.js';
 import { firstLook } from './first-look.js';
-import type { FloorPicture, OpenRoom, Paper } from './floor-picture.js';
+import type { FloorPicture, OpenRoom, Paper, ReadRoom } from './floor-picture.js';
 import { boxesOf, laidIn, pieceKey, type Drawings } from './map-pictures.js';
 import { hiddenPickups, pinIn, pinsOf, stepPins, toWorld } from './pins.js';
 import {
@@ -88,7 +88,7 @@ export function roomsIn(map: GameMap, area: Area): MapRoom[] {
 export function planArea(
     game: UnityGame,
     rooms: readonly MapRoom[],
-    floor: Pick<FloorPicture, 'add'> | null = null,
+    floor: Pick<FloorPicture, 'read' | 'expect' | 'lay'> | null = null,
     known?: readonly CoveredPlan[],
 ): CoveredPlan[] {
     if (known && !floor) return [...known];
@@ -97,18 +97,30 @@ export function planArea(
         const plan =
             known?.[n] ??
             planRoom(room, readRoomFile(game, room.scene, spotsIn(room.scene), scene));
-        try {
-            const open = { scene, first: firstLook(game, scene) };
-            const covered = withCovers(game, plan, open);
-            floor?.add(covered, open);
-            return covered;
-        } catch {
-            /* this room goes without its picture, and the area keeps its map. There is no log to write
-             * to here: the room's own part of the build reads the same and fails with why, which the
-             * build's report says */
-            return { ...plan, covered: null };
-        }
+        const { covered, read } = readForPicture(game, plan, scene, floor);
+        floor?.expect(covered);
+        /* what stops here stops the map, by the room's name: no other part of the build would say it */
+        if (read) floor?.lay(read);
+        return covered;
     });
+}
+
+function readForPicture(
+    game: UnityGame,
+    plan: RoomPlan | CoveredPlan,
+    scene: Scene,
+    floor: Pick<FloorPicture, 'read'> | null,
+): { readonly covered: CoveredPlan; readonly read: ReadRoom | null } {
+    try {
+        const open = { scene, first: firstLook(game, scene) };
+        const covered = withCovers(game, plan, open);
+        return { covered, read: floor?.read(covered, open) ?? null };
+    } catch {
+        /* this room goes without its picture, and the area keeps its map. There is no log to write
+         * to here: the room's own part of the build reads the same and fails with why, which the
+         * build's report says. A file read too often fails the whole part in the core, caught or not */
+        return { covered: { ...plan, covered: null }, read: null };
+    }
 }
 
 const withCovers = (

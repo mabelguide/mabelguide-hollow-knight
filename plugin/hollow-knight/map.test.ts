@@ -327,6 +327,7 @@ describe('pins (HK-04)', () => {
                 { name: 'door2', at: [6, 2], to: 'Room_not_on_the_map_too' },
             ],
             openAt: ([x, y]: Point): Point => [x, Math.min(y, 2.5)],
+            pocketAt: () => null,
         } as const;
         const paper = { sx: 1, sy: 1, dx: 0, dy: 20 };
         const put = (kind: string, [x, y]: Point) => onGround(plan, { kind, at: [x, 20 - y] }, paper);
@@ -340,6 +341,14 @@ describe('pins (HK-04)', () => {
         /* and with no such door it is where the ground is */
         const shut = { ...plan, ways: plan.ways.slice(0, 1) };
         expect(onGround(shut, { kind: 'pin_bench', at: [30, 5] }, paper)).toEqual([30, 17.5]);
+        /* nor to a door in a hidden place, which it would tell of: the next one, then the ground */
+        const hiddenPast = (from: number) => ({
+            ...plan,
+            pocketAt: ([x]: Point) => (x > from ? 0 : null),
+        });
+        const over = { kind: 'pin_bench', at: [30, 5] } as const;
+        expect(onGround(hiddenPast(20), over, paper)).toEqual([6, 18]);
+        expect(onGround(hiddenPast(3), over, paper)).toEqual([30, 17.5]);
     });
 
     it('HK-05: a grub is ticked by its own room', () => {

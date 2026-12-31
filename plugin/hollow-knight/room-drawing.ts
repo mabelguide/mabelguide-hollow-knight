@@ -6,6 +6,7 @@ import type { CoveredGround, CoveredPlace } from './covered-ground.js';
 import type { Box, MapRoom } from './game-map.js';
 import { type Grid, PER_UNIT, REACHED, SKY } from './grid.js';
 import { roomKey } from './hash.js';
+import { pieceKey } from './map-pictures.js';
 import { openGroundOf, type OpenGround, type Pocket } from './open-ground.js';
 import { outlinesOf, ROUGH, TRUE } from './outline.js';
 import type { RoomFile, Thing, WayOut } from './room-file.js';
@@ -159,6 +160,14 @@ interface Pockets {
 export const isPocketOpen = ({ room, pockets }: Pockets, n: number): Condition => ({
     all: [isVisited(room), { any: (pockets[n]?.walls ?? []).map(w => isBroken(room.scene, w)) }],
 });
+
+/** Every cell a room has on a map: its own, each hidden place's, each part's and each covered place's. */
+export const cellsOf = ({ room, pockets, covered }: CoveredPlan): string[] => [
+    roomKey(room.scene),
+    ...pockets.map((_, n) => pocketKey(room, n)),
+    ...room.pieces.map(({ piece }) => pieceKey(piece.name)),
+    ...(covered?.places ?? []).map((_, n) => coveredKey(room, n)),
+];
 
 export const coveredKey = (room: MapRoom, n: number) => `${roomKey(room.scene)}-c${n}`;
 

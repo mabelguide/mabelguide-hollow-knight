@@ -103,6 +103,30 @@ const sceneryOf = (folder: FakeFolder, file: FakeFile, packed: number): FakeThin
     return { name: 'a plant', at: [30, FLOOR + 2], depth: 1, parts: [renderer(drawn)] };
 };
 
+/** the colours of the walls behind an area's first room and its second */
+const WALLS = [
+    [1, 0.1, 0.1, 1],
+    [0.1, 0.1, 1, 1],
+] as const;
+/* one white block, stretched over the whole of the room by a triangle twice as big */
+const wallOf = (folder: FakeFolder, file: FakeFile, side: number): FakeThing => {
+    const pixels = 4;
+    const at = folder.stream(new Uint8Array(pixels * pixels * 4).fill(255));
+    const sheet = file.object(CLASS.texture, texture([pixels, pixels], RGBA32, at));
+    const own = pixels / SPRITE_PIXELS;
+    const drawn = file.object(
+        CLASS.sprite,
+        sprite('a wall', [own, own], [2, 2], { texture: sheet, from: [0, 0] }),
+    );
+    return {
+        name: 'a wall',
+        at: [WIDTH / 2, HEIGHT / 2],
+        scale: [WIDTH / own, HEIGHT / own],
+        depth: 2,
+        parts: [renderer(drawn, { colour: WALLS[side === 0 ? 0 : 1] })],
+    };
+};
+
 export interface WorldOptions {
     /** to an area: any past the second is like the second */
     readonly rooms?: number;
@@ -123,6 +147,10 @@ export interface WorldOptions {
     readonly packed?: number;
     /** an area's second room lies this far over the end of its first, on the game's map */
     readonly over?: number;
+    /** the first room of each area has a drawing with nothing on it */
+    readonly isBlank?: boolean;
+    /** each room has a wall behind it, an area's first room's of one colour and its second's of another */
+    readonly hasWalls?: boolean;
     /** a room's drawing is this many times wider for its height than the room */
     readonly squeeze?: number;
 }
@@ -266,13 +294,18 @@ const pickupsIn = ({ scene }: FakeRoom, [x, y]: Point): FakeThing[] =>
 /** the greys of a made-up drawing: a line all round, on its ground */
 export const [GROUND_GREY, LINE_GREY] = [64, 235];
 /* pixels[0] across and [1] down */
-function drawingOf(folder: FakeFolder, name: string, [across, down]: Point): number {
+function drawingOf(
+    folder: FakeFolder,
+    name: string,
+    [across, down]: Point,
+    alpha = 255,
+): number {
     const [w, h] = [across * SPRITE_PIXELS, down * SPRITE_PIXELS];
     const pixels = Array.from({ length: w * h }, (_, i) => {
         const [x, y] = [i % w, Math.floor(i / w)];
         const isEdge = x === 0 || y === 0 || x === w - 1 || y === h - 1;
         const grey = isEdge ? LINE_GREY : GROUND_GREY;
-        return [grey, grey, grey, 255];
+        return [grey, grey, grey, alpha];
     }).flat();
     const { resources } = folder;
     const sheet = resources.object(CLASS.texture, texture([w, h], RGBA32, folder.stream(pixels)));
@@ -302,6 +335,8 @@ export function fakeWorld(
         piece,
         cover,
         packed,
+        isBlank = false,
+        hasWalls = false,
         over = 0,
         squeeze = 1,
     }: WorldOptions = {},
@@ -314,6 +349,7 @@ export function fakeWorld(
         file.add(tileMap);
         file.add(sceneManager());
         if (room.side === 0 && cover !== undefined) file.add(coverOf(file, cover));
+        if (hasWalls) file.add(wallOf(folder, file, room.side));
         if (room.side === 0 && packed !== undefined) file.add(sceneryOf(folder, file, packed));
         const things = [...thingsIn(room, isOpen), ...pickupsIn(room, pickupAt)].filter(
             t => t.name !== without,
@@ -325,6 +361,7 @@ export function fakeWorld(
     const { resources } = folder;
     const size: Point = [WIDTH * SCALE, (HEIGHT * SCALE) / squeeze];
     const drawing = drawingOf(folder, 'a room', size);
+    const blank = isBlank ? drawingOf(folder, 'a blank', size, 0) : drawing;
     const half = piece === undefined ? 0 : drawingOf(folder, 'a piece', [size[0] / 2, size[1]]);
     const pieceOf = (room: FakeRoom): FakeThing[] => {
         if (piece === undefined || !piece.startsWith(`${room.scene}_`)) return [];
@@ -335,7 +372,7 @@ export function fakeWorld(
     const roomOnMap = (room: FakeRoom): FakeThing => ({
         name: room.scene,
         at: [middleOnMap(room)[0] - room.side * over, middleOnMap(room)[1]],
-        parts: [renderer(drawing)],
+        parts: [renderer(room.side === 0 ? blank : drawing)],
         children:
             room.side === 0
                 ? pins.map((id, n) => ({

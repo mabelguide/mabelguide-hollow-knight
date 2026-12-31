@@ -133,6 +133,8 @@ describe('the rooms close up (HK-56)', () => {
             `${ROOM}: 1 pictures are packed in a way that isn't read`,
         );
         expect((await build({ packed: 4 })).images.size).toBeGreaterThan(0);
+        /* one with no close picture says it here too: its small one is on the maps */
+        await expect(build({ packed: 10, squeeze: 12 })).rejects.toThrow(ROOM);
     });
 
     it('HK-56: a room whose covers can’t be read has no picture and says why, and the rest of its area has', async () => {

@@ -15,13 +15,13 @@ import { Scene, type Collider, type Point } from '../unity/scene.js';
 import { CLASS } from '../unity/serialized-file.js';
 import { AREAS } from './areas.js';
 import { isHider, wallBit } from './bits.js';
-import { layerOf, onPaper, readDrawing } from './drawing.fixtures.js';
+import { cellsIn, layerOf, onPaper, readDrawing } from './drawing.fixtures.js';
 import { hollowKnightExtractor } from './extractor.js';
 import { partShown, put, takeBack, type Fit } from './frame.js';
 import { readGameMap, type Box, type MapRoom } from './game-map.js';
 import { GROUND, gridOf, OPEN, PER_UNIT, REACHED } from './grid.js';
 import { roomKey } from './hash.js';
-import { areaSheet, planArea, roomsIn } from './map.js';
+import { areaSheet, planArea, roomsIn, WHOLE_MAP_ID } from './map.js';
 import { openGroundOf } from './open-ground.js';
 import { PICKUPS } from './pickups.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
@@ -36,6 +36,7 @@ import { sceneryOf } from './room-scenery.js';
 import { ROOMS } from './rooms.js';
 import { FakeGame } from './running.fixtures.js';
 import { source } from './source.js';
+import { wasmFolder } from './wasm.fixtures.js';
 import { fakeWorld, FLOOR, HEIGHT, roomOf } from './world.fixtures.js';
 
 /*
@@ -322,6 +323,25 @@ describe('HK-49, HK-54, HK-58: what was settled on the real files still holds', 
             expect(out).toEqual([]);
         },
         WHOLE_GAME_MS,
+    );
+
+    it.runIf(GAME)(
+        'HK-48: every cell the outline of a map draws has its own area of the picture, if an empty one',
+        async () => {
+            const game = GAME ?? '';
+            const names = filesOf(game).map(({ name }) => path.join(game, name));
+            const inputs = await wasmFolder(game, names);
+            const extractor = hollowKnightExtractor();
+            for (const id of [...AREAS.map(a => a.id), WHOLE_MAP_ID]) {
+                const plan = extractor.buildAsset(id, inputs).find(o => o.kind === 'floorplan');
+                guard(plan?.kind === 'floorplan', () => `no drawing of ${id}`);
+                const { outlined, withArea } = cellsIn(plan.drawing);
+                expect(outlined.size).toBeGreaterThan(0);
+                expect([...outlined].filter(cell => !withArea.has(cell)), id).toEqual([]);
+            }
+        },
+        /* every map is painted, the Whole one from every room again */
+        2 * WHOLE_GAME_MS,
     );
 
     it.runIf(GAME)(
