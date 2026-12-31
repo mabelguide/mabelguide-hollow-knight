@@ -25,7 +25,8 @@
   "reference": [],
   "features": {
     "map.render": {
-      "state": "no"
+      "state": "yes",
+      "seen": "In the app on an iPad and a phone's size, maps built from the real game, the player's place made up"
     },
     "map.outline": {
       "state": "yes",

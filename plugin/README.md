@@ -6,9 +6,9 @@
 |---|---|---|---|---|---|---|---|
 | [Hollow Knight](README.md) | `2e9b195c…` (unit) | 2D surfaces · single | pan/zoom | player (heading) | exits, objectives, POIs, auto-hide, notes | items (full)+gear+game icons; missions (main+side) | — |
 
-**2 stars: 36%**
+**2 stars: 37%**
 
-Map 13 of 32, Items 5 of 9, Missions 4 of 8, Manual 0 of 14, Chat 0 of 3
+Map 14 of 32, Items 5 of 9, Missions 4 of 8, Manual 0 of 14, Chat 0 of 3
 
 <!-- mabel:game-support:end -->
 
@@ -198,4 +198,7 @@ No reference yet.
   Isma's Tear, the nail arts, King's Brand, Void Heart and broken charms among them. Those ran on the made-up game only.
 
 The rooms close up: all of them were built from the real game on the gaming PC (2026-12-30), and 30 looked at as
-pictures. Not seen yet: the app showing them, on an iPad or anywhere, or beside the running game.
+pictures. In the app (2026-12-31), at an iPad's and a phone's size, in Chromium and in Safari's engine, the one of today and
+the one of iPadOS 16: in the Forgotten Crossroads, with the player's place and the rooms been in made up. The rooms
+lay where the drawings do, the arrow stood on the floor, zooming out brought the drawings back, and no room not been
+in was drawn or asked for. Not seen yet: the other areas in the app, on a real iPad, and beside the running game.
