@@ -2,13 +2,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-    catalogueFlagRefs,
     checkCatalogue,
+    GameManifestSchema,
     progressCountProblems,
     spoilerProblems,
+    type GamePack,
+    type GameState,
 } from '@mabelguide/sdk';
 import { buildPlugin } from '@mabelguide/sdk/build';
 import { inspectPlugin, loadQuickJs, readPluginManifest } from '@mabelguide/sdk/host';
+import { unreadConditions } from '@mabelguide/sdk/testing';
 import { expect, it } from 'vitest';
 import { FakeGame, VITALS } from './hollow-knight/running.fixtures.js';
 
@@ -24,6 +27,23 @@ const BUILD_AND_SANDBOX_TIMEOUT_MS = 30_000;
  * The core holds each budget with its own test. Your guest here must end by itself.
  */
 const stillClock = (): number => 0;
+
+/*
+ * What a game's conditions ask, its places' too, that this state doesn't say (sdk 0.60.0). Such a
+ * condition is `unknown`, not "no": a row reads "not tracked" for good, a pin meant to go stays,
+ * and nothing else reports it. What only another moment sends goes in `sentElsewhere`, each with
+ * its test there.
+ */
+function unread(packs: readonly GamePack[], id: string, state: GameState | null | undefined) {
+    const pack = packs.find(p => p.id === id);
+    if (!pack || state?.phase !== 'in_stage') throw new Error(`no pack, or no state in play: ${id}`);
+    const file = path.join(__dirname, 'registry/games', id, 'manifest.json');
+    /* a game with no places of its own has no such file */
+    const { locations: places, sharedLayers = [] } = fs.existsSync(file)
+        ? GameManifestSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8')))
+        : { locations: {} };
+    return unreadConditions(pack.catalogue, state, { places, sharedLayers });
+}
 
 /* The plugin as the core runs it: built, checked and loaded in the core's own sandbox. */
 it(
@@ -43,20 +63,18 @@ it(
             now: stillClock,
         });
         if (typeof plugin === 'string') throw new Error(plugin);
-        const game = new FakeGame();
+        /* the grubs' count is sent from the first one freed (HK-33) */
+        const game = new FakeGame({ grubs: ['Crossroads_05'] });
         const session = plugin.live.sources[0]?.createSession(game.memory);
         /* the first looks its classes up */
         session?.poll();
         const state = session?.poll();
         expect(state?.counters?.geo).toBe(VITALS.geo);
-        /* a condition on a flag the decoder never sends reads "not tracked" for good, and nothing
-         * else reports it: in play, with every read working, the state carries every one. Name here
-         * the flags sent only elsewhere (one map's own), each with its test */
-        const played = plugin.live.packs.find(p => p.id === plugin.live.sources[0]?.gameId);
-        if (!state || !played) throw new Error('no state, or no pack for the source');
-        const { flags, flagSets = {} } = state;
-        expect([...catalogueFlagRefs(played.catalogue)].filter(f => !(f in flags))).toEqual([]);
-        expect(played.catalogue.flagSets.filter(s => !(s in flagSets))).toEqual([]);
+        expect(unread(plugin.live.packs, 'hollow-knight', state)).toEqual([]);
+        /* the maps built on the player's PC ask these sets too, and aren't here to be asked */
+        const { flagSets = {} } = state ?? {};
+        const played = plugin.live.packs.find(p => p.id === 'hollow-knight');
+        expect(played?.catalogue.flagSets.filter(s => !(s in flagSets))).toEqual([]);
         /* the pack contract: every condition, slot and counter names something the catalogue has */
         for (const pack of plugin.live.packs) expect(checkCatalogue(pack.catalogue)).toEqual([]);
         /* always-drawn text (a chip, a title) names nothing the pack gates with revealWhen: the

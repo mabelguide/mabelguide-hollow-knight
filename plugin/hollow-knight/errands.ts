@@ -62,7 +62,8 @@ const aside: Errand[] = [
         group: 'side',
         section: ASIDE,
         detail: 'Break the jar a grub is shut in and it goes home. Its father thanks you for each one when you call on him.',
-        done: { counter: 'grubs', gte: ALL_GRUBS },
+        /* the count isn't sent before the first is free (HK-33), and none free is "not done", not "not known" */
+        done: { all: [isAnyGrubHome, { counter: 'grubs', gte: ALL_GRUBS }] },
         progress: { counter: 'grubs', target: ALL_GRUBS },
         ...onceMet({ any: [isAnyGrubHome, seen(HOME)] }),
         /* his home may be somewhere the player hasn't been when the first is freed */

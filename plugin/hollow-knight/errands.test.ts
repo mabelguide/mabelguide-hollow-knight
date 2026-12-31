@@ -72,6 +72,8 @@ describe('grubs and the nail (HK-41)', () => {
     it('HK-41: the grubs are one count, there from the first freed or their father met', () => {
         expect(isThere(grubs, save())).toBe(false);
         expect(isThere(grubs, save({ visited: ['Crossroads_38'] }))).toBe(true);
+        /* the count itself waits for the first one (HK-33): none is free, which is known all the same */
+        expect(statusIn(grubs, save({ visited: ['Crossroads_38'] }))).toBe('active');
         for (const scene of ['Crossroads_05', 'Waterways_13']) {
             const one = save({ grubs: [scene] });
             expect(isThere(grubs, one)).toBe(true);
