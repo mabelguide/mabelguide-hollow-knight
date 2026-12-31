@@ -135,6 +135,29 @@ describe('the rooms close up (HK-56)', () => {
         expect((await build({ packed: 4 })).images.size).toBeGreaterThan(0);
     });
 
+    it('HK-56: a room whose covers can’t be read has no picture and says why, and the rest of its area has', async () => {
+        const files = fakeWorld([], 0, { cover: 'Curtain' }).files();
+        const inputs = await wasmInputs(new Map([...files, [SCENERY, new Uint8Array(1)]]));
+        const extractor = hollowKnightExtractor();
+        const place = extractor
+            .buildAsset(AREA, inputs)
+            .flatMap(o => (o.kind === 'location' && o.id === AREA ? [o.location] : []));
+        const { closeUp, secretWhen } = layerOf(place[0]);
+        const { cells } = CloseUpSchema.parse(closeUp);
+        const own = roomKey(ROOM);
+        expect(Object.keys(cells)).toContain(roomKey(OTHER));
+        expect(Object.keys(cells).filter(c => c.startsWith(own))).toEqual([]);
+        /* its outline is there as ever, and its hidden place held back */
+        expect(Object.keys(secretWhen ?? {})).toContain(`${own}-0`);
+        const partOf = (scene: string) =>
+            need(
+                ROOM_PARTS.find(p => p.room.scene === scene),
+                scene,
+            ).id;
+        expect(() => extractor.buildAsset(partOf(ROOM), inputs)).toThrow(/Curtain isn't read/);
+        expect(extractor.buildAsset(partOf(OTHER), inputs).length).toBeGreaterThan(0);
+    });
+
     it('HK-56: a folder without the files the rooms are drawn from has its maps, and says so', () => {
         const extractor = hollowKnightExtractor();
         const { assets, notes } = extractor.listAssets(fakeWorld().inputs(), 'folder');

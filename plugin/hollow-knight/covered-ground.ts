@@ -32,7 +32,8 @@ export interface CoveredGround {
     readonly places: readonly CoveredPlace[];
 }
 
-/* a cover reaches a little past what it hides: over fewer squares than this it hides nothing */
+/* a cover's edge is ragged, and reaches a little into the room beside what it hides: a patch of fewer
+ * squares than this, joined to no more of the dark, is such an edge, and what is under it is the room's */
 const SMALLEST = 4 * PER_UNIT * PER_UNIT;
 /* and leaves an edge or a corner of it bare: fewer squares than this, cut off between two covers, go
  * with one of them, and more are a place of their own */

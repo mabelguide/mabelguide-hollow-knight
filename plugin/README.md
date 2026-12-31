@@ -124,8 +124,9 @@ No reference yet.
 - **Can be wrong:** close up, a room stays as a new save has it: a wall you broke is still there, and so is someone who
   has left.
 - **Can be wrong:** close up, a place the game keeps dark comes on when the game writes it down, as you leave the room or
-  rest, not as you step in. A few the game writes nothing down of stay dark: parts of King's Pass, and a shop's inside in the
-  City of Tears among them. Zoomed out and in Outline a dark place shows its shape, as on the game's own map.
+  rest, not as you step in. Zoomed out and in Outline a dark place shows its shape, as on the game's own map.
+- **Can be wrong:** close up, some places stay dark even once you have been in them, for the game keeps no record of
+  them: parts of King's Pass, and a shop's inside in the City of Tears, among them.
 - **Can be wrong:** close up, a room is as squeezed or stretched as the game's own map has it, 26 rooms of 302 by more than
   half as much again.
 - **Can be wrong:** a relic, shard, egg, key or chest ticks when the game writes it down, as you leave the room or rest.

@@ -169,12 +169,16 @@ describe('what a room’s picture shows (HK-58)', () => {
         const dark: FakeLook = { colour: [0, 0, 0, 1] };
         const { said, pieces } = sceneryIn(add => {
             add({ name: 'remembered', scripts: PERSISTENT, machine: FADES, look: dark });
+            /* one that can be seen through hides nothing, and is gone too once the player has been there */
+            const haze: FakeLook = { colour: [0, 0, 0, 0.4] };
+            add({ name: 'a haze', scripts: PERSISTENT, machine: FADES, look: haze });
             add({ name: 'not remembered', machine: FADES, look: dark, depth: -3 });
             /* what is as near and as black, and no cover, hangs before the player */
             add({ name: 'before', look: dark, depth: -3 });
         });
         expect(said).toEqual({
             remembered: 'is a cover',
+            'a haze': 'is a cover',
             'not remembered': null,
             before: 'is in front',
         });

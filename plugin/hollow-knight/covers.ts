@@ -11,7 +11,12 @@ import type { FirstLook } from './first-look.js';
 import { BLENDS } from './room-paint.js';
 import { materialName } from './room-scenery.js';
 
-/* What a room's own file covers its hidden places with, where the save remembers the player there. */
+/*
+ * What a room's own file covers its hidden places with, where the save remembers the player there. Only
+ * what can't be seen through covers one. A glow or a haze that goes with a cover shows what is behind it
+ * from the first, so nothing is hidden by it; it is out of the picture all the same (`room-scenery.ts`), as
+ * it is out of the game once the player has been there.
+ */
 
 /* fainter than this, what is behind it shows */
 const SOLID = 0.5;

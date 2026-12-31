@@ -15,6 +15,7 @@ import { need } from '../unity/need.js';
 import { Scene, type Collider, type Point } from '../unity/scene.js';
 import { CLASS } from '../unity/serialized-file.js';
 import { AREAS } from './areas.js';
+import { isHider, wallBit } from './bits.js';
 import { layerOf, onPaper, readDrawing } from './drawing.fixtures.js';
 import { hollowKnightExtractor } from './extractor.js';
 import { fitPart, partShown, put, takeBack, type Fit } from './frame.js';
@@ -287,6 +288,36 @@ const INFECTED_FROM_THE_START = [
 const DARK_ELSEWHERE = 'Fungus3_39 Shiny Item Stand';
 
 describe('HK-49, HK-54, HK-58: what was settled on the real files still holds', () => {
+    it.runIf(GAME)(
+        'HK-11, HK-59: no two walls or covers of the map’s rooms share a bit, or one would open the other',
+        () => {
+            const game = new UnityGame(filesOf(GAME ?? ''));
+            const byBit = new Map<number, Set<string>>();
+            for (const { scene: room } of ROOMS) {
+                const scene = new Scene(game.scene(room));
+                const { file } = scene;
+                /* all the running game can have down as done, and all the map asks for */
+                const names = [
+                    ...game
+                        .scripts(file, new Set(['PersistentBoolItem']))
+                        .map(({ id }) => scene.gameObject(file.reader(id).ref().id).name)
+                        .filter(isHider),
+                    ...readRoomFile(game, room, [], scene).breakables.map(b => b.wall),
+                    ...coversOf(game, scene, firstLook(game, scene)).map(c => c.record),
+                ];
+                for (const name of names) {
+                    const bit = wallBit(room, name);
+                    byBit.set(bit, (byBit.get(bit) ?? new Set()).add(`${room}: ${name}`));
+                }
+            }
+            expect(byBit.size).toBeGreaterThan(0);
+            expect([...byBit.values()].filter(all => all.size > 1).map(all => [...all])).toEqual(
+                [],
+            );
+        },
+        WHOLE_GAME_MS,
+    );
+
     it.runIf(GAME)(
         'HK-49: the outlines come first just where the drawing is too far from the ground',
         () => {

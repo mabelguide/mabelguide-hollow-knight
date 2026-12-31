@@ -1,15 +1,15 @@
 import { extent, type Condition } from '@mabelguide/sdk';
-import { need } from '../unity/need.js';
 import type { Point } from '../unity/scene.js';
 import { isBroken, isVisited } from './bits.js';
 import { fitPart, onMap, partShown, put, usedPart, type Fit } from './frame.js';
-import type { CoveredGround } from './covered-ground.js';
+import type { CoveredGround, CoveredPlace } from './covered-ground.js';
 import type { Box, MapRoom } from './game-map.js';
 import { type Grid, PER_UNIT, REACHED, SKY } from './grid.js';
 import { roomKey } from './hash.js';
 import { openGroundOf, type OpenGround, type Pocket } from './open-ground.js';
 import { outlinesOf, ROUGH, TRUE } from './outline.js';
 import type { RoomFile, Thing, WayOut } from './room-file.js';
+import type { RoomRow } from './rooms.js';
 
 /* One room, ready to be drawn on any paper: its open ground and hidden places as lines in its own
  * world, and where that lies on the game's map. */
@@ -45,9 +45,9 @@ export interface RoomPlan {
 }
 
 /** With the places the game keeps covered until the player steps in: asked only where rooms are seen
- * close up. */
+ * close up. Null where that can't be told: the room then has no picture, for it could show such a place. */
 export interface CoveredPlan extends RoomPlan {
-    readonly covered: CoveredGround;
+    readonly covered: CoveredGround | null;
 }
 
 export function planRoom(room: MapRoom, file: RoomFile): RoomPlan {
@@ -148,28 +148,27 @@ const within = ([x, y]: Point, width: number, height: number): Point => [
 
 export const pocketKey = (room: MapRoom, n: number) => `${roomKey(room.scene)}-${n}`;
 
+interface Pockets {
+    readonly room: RoomRow;
+    readonly pockets: ReadonlyArray<Pick<Pocket, 'walls'>>;
+}
 /** Seen once the player has been in the room and any of the walls that hide the place is broken. */
-export const isPocketOpen = ({ room, pockets }: RoomPlan, n: number): Condition => ({
+export const isPocketOpen = ({ room, pockets }: Pockets, n: number): Condition => ({
     all: [isVisited(room), { any: (pockets[n]?.walls ?? []).map(w => isBroken(room.scene, w)) }],
 });
 
 export const coveredKey = (room: MapRoom, n: number) => `${roomKey(room.scene)}-c${n}`;
 
 /** Seen once the player has been in the room, what it is behind is open, and what covers it is lifted. */
-export function isPlaceFound(plan: CoveredPlan, n: number): Condition {
-    const { room, covered } = plan;
-    const { pocket, covers } = need(covered.places[n], () => `no covered place ${n}`);
-    return {
-        all: [
-            pocket === null ? isVisited(room) : isPocketOpen(plan, pocket),
-            {
-                any: covers.map(each => ({
-                    all: each.map(record => isBroken(room.scene, record)),
-                })),
-            },
-        ],
-    };
-}
+export const isPlaceFound = (
+    plan: Pockets,
+    { pocket, covers }: Pick<CoveredPlace, 'pocket' | 'covers'>,
+): Condition => ({
+    all: [
+        pocket === null ? isVisited(plan.room) : isPocketOpen(plan, pocket),
+        { any: covers.map(each => ({ all: each.map(r => isBroken(plan.room.scene, r)) })) },
+    ],
+});
 
 /** From the room's own world to a paper. */
 export const fitOf = ({ part, room }: Pick<RoomPlan, 'part' | 'room'>, paper: Fit): Fit =>

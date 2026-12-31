@@ -73,6 +73,16 @@ describe('what covers a room’s hidden places (HK-59)', () => {
         expect(namesIn(dark => ({ ...look, scripts: fades, parts: dark() }))).toEqual([]);
         expect(namesIn((dark, material) => ({ ...look, parts: dark({ material }) }))).toEqual([]);
         expect(namesIn(dark => ({ ...look, parts: dark({ colour: [0, 0, 0, 0.4] }) }))).toEqual([]);
+        /* nor does what goes with one that does cover it, a glow or a haze, make it any bigger */
+        const triangles = coversIn((dark, material) => ({
+            ...look,
+            parts: dark(),
+            children: [
+                { name: 'glow', scale: [9, 9], parts: dark({ material }) },
+                { name: 'haze', scale: [9, 9], parts: dark({ colour: [0, 0, 0, 0.4] }) },
+            ],
+        })).flatMap(c => c.triangles);
+        expect(triangles).toHaveLength(1);
         expect(namesIn(dark => ({ ...look, parts: dark({ isOff: true }) }))).toEqual([]);
         expect(
             namesIn(dark => ({ name: 'up', isOff: true, children: [{ ...look, parts: dark() }] })),

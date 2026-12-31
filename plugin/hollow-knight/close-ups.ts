@@ -1,5 +1,6 @@
 import type { Point } from '../unity/scene.js';
 import { onMap, put, type Fit } from './frame.js';
+import type { CoveredGround } from './covered-ground.js';
 import { type Grid, PER_UNIT, REACHED, SKY } from './grid.js';
 import { roomKey } from './hash.js';
 import type { Drawings } from './map-pictures.js';
@@ -40,7 +41,8 @@ const FIRST_PIECE = PAST_HIDDEN;
 const NO_ONES = 255;
 
 type Ink = Pick<Drawings, 'inkOf'>;
-type Plan = Pick<CoveredPlan, 'room' | 'part' | 'grid' | 'covered'> & {
+type Plan = Pick<CoveredPlan, 'room' | 'part' | 'grid'> & {
+    readonly covered: CoveredGround;
     readonly pockets: ReadonlyArray<Pick<Pocket, 'cell'>>;
 };
 
@@ -192,8 +194,10 @@ const hundredth = (at: number): number => Math.round(at * 100) / 100;
 /** What the map says of the pictures: where each lies on its drawing, and how big it is. */
 export function closeUpOf(plans: readonly CoveredPlan[], paper: Fit, drawings: Ink): CloseUp {
     const cells = plans.flatMap(plan => {
+        const { covered } = plan;
+        if (covered === null) return [];
         const fit = fitOf(plan, paper);
-        return partsOf(plan, drawings).map(({ cell, from, squares }) => {
+        return partsOf({ ...plan, covered }, drawings).map(({ cell, from, squares }) => {
             const [w, h] = [squares.width / PER_UNIT, squares.height / PER_UNIT];
             const [x, y] = put(fit, [from[0], from[1] + h]);
             const box: [number, number, number, number] = [

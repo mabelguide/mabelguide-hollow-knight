@@ -24,8 +24,6 @@ export const BROKEN_SET = 'broken';
 
 export const FLAG_SETS = [VISITED_SET, REACHED_SET, HERE_SET, GRUBS_SET, BROKEN_SET];
 
-/* the running game names a wall by its room and its own name: a bit by that, so that neither side
- * needs a list. Two of one bit would open together: none of the game's do (2026-12-29). */
 /* the game's own names for what hides a place until it is broken */
 const BREAKABLE = /break|quake/i;
 /* these fall under the player, and hide nothing */
@@ -37,6 +35,10 @@ const COVERS = /mask/i;
 /** Whether the save's record of this name can be of what hides a place. */
 export const isHider = (name: string): boolean => isWall(name) || COVERS.test(name);
 
+/* the running game names a wall or a cover by its room and its own name: a bit by that, so that neither
+ * side needs a list. Two of one bit would open together. None of the map's rooms' do, and only their
+ * records are read, for one of a room off the map shares its bit with one of theirs. `every-room.test.ts`
+ * asks the real game's files. */
 const WALL_BITS = 1 << 15;
 export const wallBit = (scene: string, wall: string): number =>
     hashOf(`${scene}|${wall}`) % WALL_BITS;

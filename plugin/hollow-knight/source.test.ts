@@ -288,6 +288,8 @@ describe('what the save says (HK-24)', () => {
             { scene: THERE, id: 'Breakable Wall', isDone: false },
             { scene: HERE, id: 'Shiny Item', isDone: true },
             { scene: HERE, id: 'Collapser Small', isDone: true },
+            /* its bit can be that of a wall on the map */
+            { scene: 'a room off the map', id: 'Breakable Wall', isDone: true },
         ];
         const broken = wallBits([wallBit(HERE, 'Breakable Wall')]);
         expect(start({ things }).poll().flagSets?.[BROKEN_SET]).toEqual(broken);

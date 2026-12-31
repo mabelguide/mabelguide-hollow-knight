@@ -172,14 +172,16 @@ the player has found that place.
 - **HK-58** It is as a new save has it, by what the scene's own scripts and state machines do and never by a name:
   not what comes later (the infection, remains, what is built), nor what the player takes, breaks or beats, but for
   the ground; nor anything alive. What covers a hidden place until the player steps in is painted over it where the
-  save keeps no record of that, as on a new save. Where it keeps one the place is out of the picture, by HK-59.
+  save keeps no record of that, as on a new save. Where it keeps one the place is out of the picture, by HK-59,
+  and so is any glow or haze that goes with the cover: one that can be seen through hides nothing.
 - **HK-59** A hidden place, behind a wall to break (HK-11) or under the dark the game lifts when the player steps in,
   and a part of a room the game's map waits to draw (HK-47), is in no picture but its own, which is another cell's:
   the app asks for it only once that shows. Under several covers it waits for them all. A stretch with nothing over
   it that covers cut off from every door comes with the first of them to go. Once both are found, a place and its
-  room meet with no line and no gap. The drawings, zoomed out and in Outline, are as the game's own map is, and hold back
-  only what is behind a wall. No name on the page says what a
-  room is.
+  room meet with no line and no gap. A room whose covers can't be read has no picture, its part of the build says why,
+  and the rest of its area is as ever. No two walls or covers of the map's rooms go by one bit. The drawings, zoomed
+  out and in Outline, are as the game's own map is, and hold back only what is behind a wall. No name on the page says
+  what a room is.
 
 ## Things to pick up
 

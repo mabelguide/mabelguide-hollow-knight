@@ -85,8 +85,15 @@ export const planArea = (game: UnityGame, map: GameMap, area: Area): RoomPlan[] 
 /** And with what is kept covered, which only the area's own map says. */
 export const planCovered = (game: UnityGame, map: GameMap, area: Area): CoveredPlan[] =>
     planRooms(game, map, area, (plan, scene) => {
-        const covers = coversOf(game, scene, firstLook(game, scene));
-        return { ...plan, covered: coveredGround(plan, covers) };
+        try {
+            const covers = coversOf(game, scene, firstLook(game, scene));
+            return { ...plan, covered: coveredGround(plan, covers) };
+        } catch {
+            /* this room goes without its picture, and the area keeps its map. There is no log to write
+             * to here: the room's own part of the build reads the same covers and fails with why, which
+             * the build's report says */
+            return { ...plan, covered: null };
+        }
     });
 
 /* a room's scene is big: each is let go before the next is read */
@@ -240,7 +247,10 @@ const secret = (plans: readonly RoomPlan[]): Record<string, Condition> =>
 /* cells that draw nothing but a picture close up: the flat drawings are as the game's own map is */
 const coveredPlaces = (plans: readonly CoveredPlan[]): When[] =>
     plans.flatMap(plan =>
-        plan.covered.places.map((_, n): When => [coveredKey(plan.room, n), isPlaceFound(plan, n)]),
+        (plan.covered?.places ?? []).map((place, n): When => [
+            coveredKey(plan.room, n),
+            isPlaceFound(plan, place),
+        ]),
     );
 
 /* a layer needs three points that say where it lies */

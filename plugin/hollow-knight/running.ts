@@ -17,6 +17,7 @@ import {
     type Read,
 } from './items.js';
 import { isPickupName, PICKUP_FIELDS, pickupKey, type PickupField } from './pickups.js';
+import { findRoom } from './rooms.js';
 import { STORY_COUNTS, STORY_YESES, storyHeld, type StoryFact } from './story.js';
 
 /*
@@ -381,7 +382,8 @@ export class RunningGame {
                 const scene = scenes[i];
                 if (!scene) return [];
                 const key = pickupKey(scene, name);
-                const bit = isDone && isHider(name) ? wallBit(scene, name) : null;
+                const isOnMap = findRoom(scene) !== undefined;
+                const bit = isDone && isOnMap && isHider(name) ? wallBit(scene, name) : null;
                 return key === undefined && bit === null ? [] : [[n, { isDone, bit, key }]];
             }),
         );
