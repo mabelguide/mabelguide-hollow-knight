@@ -1,7 +1,11 @@
 import { type AssetOutput, type InputFile } from '@mabelguide/sdk';
 import { wasmModule, type AssetExtractor } from '@mabelguide/sdk/plugin';
 import { GAME_MANAGERS, UnityGame } from '../unity/game-files.js';
+import { Scene } from '../unity/scene.js';
 import { AREAS, type Area } from './areas.js';
+import { coveredGround } from './covered-ground.js';
+import { coversOf } from './covers.js';
+import { firstLook } from './first-look.js';
 import { readGameMap, type GameMap } from './game-map.js';
 import { roomKey } from './hash.js';
 import { buildItemPictures, RESOURCE_PIXELS } from './item-pictures.js';
@@ -67,7 +71,13 @@ const painted = (id: string, picture: Picture): AssetOutput => ({
 
 function buildArea(source: Source, area: Area): AssetOutput[] {
     const plans = source.plan(area);
-    const { drawing, locations } = buildAreaMap(plans, source.gameMap, area, source.drawings);
+    const { game } = source;
+    const covered = plans.map(plan => {
+        const scene = new Scene(game.scene(plan.room.scene));
+        const covers = coversOf(game, scene, firstLook(game, scene));
+        return { ...plan, covered: coveredGround(plan, covers) };
+    });
+    const { drawing, locations } = buildAreaMap(covered, source.gameMap, area, source.drawings);
     return [
         painted(area.id, paintArea(plans, source.drawings)),
         { kind: 'floorplan', id: area.id, drawing },

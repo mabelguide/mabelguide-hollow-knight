@@ -24,15 +24,27 @@ export const MODULE = 'room-paint.wasm';
 /* what its memory may grow to: the textures of an area and the biggest room, twice over: all the core gives */
 const MEMORY_PAGES = 12288;
 
+const OWN_SOURCE = path.join(ROOT, 'tools/wasm', SOURCE);
+
 /** The module's bytes, compiled in memory: the same source always makes the same bytes. */
-export async function compileModule(source = path.join(ROOT, 'tools/wasm', SOURCE)) {
+export function compileModule(source = OWN_SOURCE) {
+    return compile(source, ['--outFile=out.wasm', '-O3']);
+}
+
+/** The functions of the compiler's own library that end up in the module: each would bring its
+ * licence with it (AssemblyScript's, and musl's for its maths). */
+export async function libraryIn(source = OWN_SOURCE) {
+    const text = Buffer.from(await compile(source, ['--textFile=out.wat', '--debug'])).toString();
+    return [...text.matchAll(/\(func \$(~lib[^\s)]*)/g)].map(([, name]) => name);
+}
+
+async function compile(source, how) {
     const text = fs.readFileSync(source, 'utf8');
     let made = null;
     const { error, stderr } = await asc.main(
         [
             ENTRY,
-            '--outFile=out.wasm',
-            '-O3',
+            ...how,
             '--runtime=stub',
             '--importMemory',
             '--initialMemory=32',
@@ -43,7 +55,7 @@ export async function compileModule(source = path.join(ROOT, 'tools/wasm', SOURC
         {
             readFile: name => (name === ENTRY ? text : null),
             writeFile: (_name, bytes) => {
-                made = Uint8Array.from(bytes);
+                made = Uint8Array.from(Buffer.from(bytes));
             },
             listFiles: () => [],
         },

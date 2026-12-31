@@ -96,23 +96,11 @@ function inBlocks(data: Uint8Array, width: number): CopyPixel {
     };
 }
 
-const FORMATS: ReadonlyMap<
-    number,
-    {
-        readonly bytes: (width: number, height: number) => number;
-        readonly open: (data: Uint8Array, width: number) => CopyPixel;
-    }
-> = new Map([
-    [RGBA32, { bytes: (w: number, h: number) => w * h * PIXEL_BYTES, open: plain }],
-    [
-        DXT5,
-        {
-            bytes: (w: number, h: number) =>
-                Math.ceil(w / SIDE) * Math.ceil(h / SIDE) * BLOCK_BYTES,
-            open: inBlocks,
-        },
-    ],
+const FORMATS: ReadonlyMap<number, (data: Uint8Array, width: number) => CopyPixel> = new Map([
+    [RGBA32, plain],
+    [DXT5, inBlocks],
 ]);
+const IN_BLOCKS: ReadonlySet<number> = new Set([DXT5, BC7]);
 
 /* how it is streamed, how many and of what shape, how it is
  * filtered and wrapped, its lightmap use and its colour space */
@@ -164,11 +152,22 @@ export function findTexture({ file, id }: FoundObject): TexturePlace {
     return { ...header, stream, offset, size };
 }
 
-export function readTexture(game: UnityGame, found: FoundObject): Texture {
-    const { name, width, height, format, stream, offset, size } = findTexture(found);
-    const how = need(FORMATS.get(format), () => `${name}: texture format ${format} isn't read`);
-    const wanted = how.bytes(width, height);
+/** How many bytes its size takes: null for one packed in a way whose size isn't known. One with fewer
+ * is refused, for what comes after them is another's. */
+export function bytesWanted({ name, width, height, format, size }: TexturePlace): number | null {
+    const isPlain = format === RGBA32;
+    if (!isPlain && !IN_BLOCKS.has(format)) return null;
+    const wanted = isPlain
+        ? width * height * PIXEL_BYTES
+        : Math.ceil(width / SIDE) * Math.ceil(height / SIDE) * BLOCK_BYTES;
     guard(size >= wanted, () => `${name}: ${size} bytes for ${width} by ${height}`);
-    const data = game.read(stream, offset, wanted);
-    return { name, width, height, copyPixel: how.open(data, width) };
+    return wanted;
+}
+
+export function readTexture(game: UnityGame, found: FoundObject): Texture {
+    const place = findTexture(found);
+    const { name, width, height, format, stream, offset } = place;
+    const open = need(FORMATS.get(format), () => `${name}: texture format ${format} isn't read`);
+    const data = game.read(stream, offset, need(bytesWanted(place), name));
+    return { name, width, height, copyPixel: open(data, width) };
 }

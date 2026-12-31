@@ -19,7 +19,7 @@ import { layerOf, onPaper, readDrawing } from './drawing.fixtures.js';
 import { hollowKnightExtractor } from './extractor.js';
 import { fitPart, partShown, put, takeBack, type Fit } from './frame.js';
 import { readGameMap, type Box, type MapRoom } from './game-map.js';
-import { GROUND, gridOf, OPEN, PER_UNIT } from './grid.js';
+import { GROUND, gridOf, OPEN, PER_UNIT, REACHED } from './grid.js';
 import { roomKey } from './hash.js';
 import { planArea } from './map.js';
 import { Drawings, inkAt } from './map-pictures.js';
@@ -29,6 +29,9 @@ import { PICKUPS } from './pickups.js';
 import type { RoomPlan } from './room-drawing.js';
 import { readRoomFile, type RoomFile } from './room-file.js';
 import { pack } from './pack.js';
+import { coveredGround } from './covered-ground.js';
+import { coversOf } from './covers.js';
+import { firstLook } from './first-look.js';
 import { sceneryOf } from './room-scenery.js';
 import { ROOMS } from './rooms.js';
 import { FakeGame } from './running.fixtures.js';
@@ -279,6 +282,10 @@ const INFECTED_FROM_THE_START = [
     'Crossroads_22',
 ];
 
+/* the dark that lifts as the player comes to it is over another part of its room: it stands in plain
+ * sight, and only its pin waits */
+const DARK_ELSEWHERE = 'Fungus3_39 Shiny Item Stand';
+
 describe('HK-49, HK-54, HK-58: what was settled on the real files still holds', () => {
     it.runIf(GAME)(
         'HK-49: the outlines come first just where the drawing is too far from the ground',
@@ -310,7 +317,7 @@ describe('HK-49, HK-54, HK-58: what was settled on the real files still holds', 
             const infected = new Set<string>();
             for (const { scene: name } of ROOMS) {
                 const scene = new Scene(game.scene(name));
-                sceneryOf(game, scene, (id, why) => {
+                sceneryOf(game, scene, firstLook(game, scene), (id, why) => {
                     if (why) return;
                     const { name: thing } = scene.gameObject(id);
                     if (/^infected_/.test(thing)) infected.add(name);
@@ -320,6 +327,36 @@ describe('HK-49, HK-54, HK-58: what was settled on the real files still holds', 
             }
             expect(taken).toEqual([]);
             expect([...infected].sort()).toEqual(INFECTED_FROM_THE_START);
+        },
+        WHOLE_GAME_MS,
+    );
+
+    it.runIf(GAME)(
+        'HK-59: the picture of no room shows where a thing kept covered is, before it is uncovered',
+        () => {
+            const game = new UnityGame(filesOf(GAME ?? ''));
+            const shown: string[] = [];
+            for (const sceneName of new Set(PICKUPS.map(p => p.scene))) {
+                const scene = new Scene(game.scene(sceneName));
+                const file = readRoomFile(game, sceneName, [], scene);
+                const open = openGroundOf(file);
+                const covers = coversOf(game, scene, firstLook(game, scene));
+                const { cells } = coveredGround(open, covers);
+                for (const { pickup, at } of file.pickups) {
+                    if (pickup.covers.length === 0) continue;
+                    /* it can stand a little in the ground: the open square nearest to it */
+                    const { width } = open.grid;
+                    let [nearest, own] = [Infinity, 0];
+                    cells.forEach((cell, n) => {
+                        const x = (n % width) + 0.5 - at[0] * PER_UNIT;
+                        const y = Math.floor(n / width) + 0.5 - at[1] * PER_UNIT;
+                        const far = Math.hypot(x, y);
+                        if (cell >= REACHED && far < nearest) [nearest, own] = [far, cell];
+                    });
+                    if (own === REACHED) shown.push(`${sceneName} ${pickup.name}`);
+                }
+            }
+            expect(shown).toEqual([DARK_ELSEWHERE]);
         },
         WHOLE_GAME_MS,
     );

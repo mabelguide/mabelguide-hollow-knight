@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { compileModule, MODULE, shippedProblem } from './build-wasm.mjs';
+import { compileModule, libraryIn, MODULE, shippedProblem } from './build-wasm.mjs';
 
 /* `yarn check` and the release run `build-wasm.mjs --check` on the plugin they built. */
 
@@ -45,6 +45,13 @@ describe('the WebAssembly module', () => {
             'env.memory',
             'mabel.input_read',
         ]);
+    });
+
+    it('holds nothing of the compiler’s library, whose licences would have to go with it', async () => {
+        expect(await libraryIn()).toEqual([]);
+        const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'hk-wasm-')), 'maths.as');
+        fs.writeFileSync(file, 'export function f(a: f64): f64 { return Math.pow(a, 2.4); }');
+        expect(await libraryIn(file)).toContain('~lib/math/NativeMath.pow');
     });
 
     it('says why source that does not compile does not', async () => {

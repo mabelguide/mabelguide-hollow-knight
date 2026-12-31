@@ -50,7 +50,8 @@ names come from the game's own assemblies.
 - **Render** is the game's own drawing of each room, in its area's colour, and comes first. A room the game draws in
   parts shows each part as you find it. What you haven't been in is grey.
 - **Closer in, Render** is the room itself, as the game draws it, for each room you have been in. It is the room as a new
-  save has it: no enemies, nothing to pick up, and nothing the story brings later. Two rooms the game's map squeezes
+  save has it: no enemies, nothing to pick up, and nothing the story brings later. A place the game keeps dark until you
+  step in isn't in it until you have been there. Two rooms the game's map squeezes
   out of all shape keep their flat drawing: the lift down to the City of Tears and a tram stop.
 - **Outline** comes first in Dirtmouth and Howling Cliffs: the game draws them far from how they are, and the arrow would
   stand beside them. The Map's own button switches, and what you pick there holds there.
@@ -122,6 +123,9 @@ No reference yet.
   ten rooms less than half of it is, and there the arrow can stand well off the drawing: Outline has it right.
 - **Can be wrong:** close up, a room stays as a new save has it: a wall you broke is still there, and so is someone who
   has left.
+- **Can be wrong:** close up, a place the game keeps dark comes on when the game writes it down, as you leave the room or
+  rest, not as you step in. A few the game writes nothing down of stay dark: parts of King's Pass, and a shop's inside in the
+  City of Tears among them. Zoomed out and in Outline a dark place shows its shape, as on the game's own map.
 - **Can be wrong:** close up, a room is as squeezed or stretched as the game's own map has it, 26 rooms of 302 by more than
   half as much again.
 - **Can be wrong:** a relic, shard, egg, key or chest ticks when the game writes it down, as you leave the room or rest.

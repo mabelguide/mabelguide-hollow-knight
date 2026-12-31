@@ -11,6 +11,7 @@ import { need } from '../unity/need.js';
 import { layerOf } from './drawing.fixtures.js';
 import { hollowKnightExtractor } from './extractor.js';
 import { roomKey } from './hash.js';
+import { CHARMS } from './items.js';
 import { PIN_CATEGORIES } from './pin-categories.js';
 import { pinIn } from './pins.js';
 import { PICKUPS, PICKUPS_KNOWN } from './pickups.js';
@@ -142,6 +143,15 @@ describe('things to pick up (HK-50)', () => {
         expect(drawn(CHARM, play({ visited: [CHARM.scene], things }).now)).toBe('?');
         const now = play({ visited: [CHARM.scene], things, held: { [field]: true } }).now;
         expect(drawn(CHARM, now)).toBe('taken');
+    });
+
+    it('HK-51: a charm is named as Items names it', () => {
+        expect(CHARM.label).toBe('Glowing Womb');
+        const names = new Set(CHARMS.map(c => c.label));
+        const charms = PICKUPS.filter(p => p.field?.startsWith('gotCharm_'));
+        expect(charms.length).toBeGreaterThan(20);
+        for (const { label } of charms) expect(names).toContain(label);
+        expect(PICKUPS.filter(p => p.label === 'Charm')).toEqual([]);
     });
 
     it('HK-52: with no word of it in a room been in, it is nothing at all', () => {

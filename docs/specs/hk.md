@@ -158,7 +158,8 @@ The maintainer, 2026-12-29: "that is not render though is it, its more 'outline'
 painted from the game's own scenery: "build the real rooms for hollow knight", with the flat drawing when zoomed out.
 
 Done when: zoomed in, a room been in looks like the room in the game, the arrow stands where the player stands in it,
-and the picture has nothing in it that a player on a new save couldn't see there.
+the picture has nothing in it that a player on a new save couldn't see there, and no hidden place is in it before
+the player has found that place.
 
 - **HK-56** Building makes two pictures of each room, the second twice the first, and an area's map says of each
   where it lies on the drawing, so that the app can show them from twice its size on. A room the game's map has
@@ -170,9 +171,14 @@ and the picture has nothing in it that a player on a new save couldn't see there
   dark so that its darkest ground can be told from the page.
 - **HK-58** It is as a new save has it, by what the scene's own scripts and state machines do and never by a name:
   not what comes later (the infection, remains, what is built), nor what the player takes, breaks or beats, but for
-  the ground; nor what covers a hidden place, nor anything alive.
-- **HK-59** A hidden place (HK-11), and a part of a room the game's map waits to draw (HK-47), is in no picture but
-  its own, which is another cell's: the app asks for it only once that shows. No name on the page says what a
+  the ground; nor anything alive. What covers a hidden place until the player steps in is painted over it where the
+  save keeps no record of that, as on a new save. Where it keeps one the place is out of the picture, by HK-59.
+- **HK-59** A hidden place, behind a wall to break (HK-11) or under the dark the game lifts when the player steps in,
+  and a part of a room the game's map waits to draw (HK-47), is in no picture but its own, which is another cell's:
+  the app asks for it only once that shows. Under several covers it waits for them all. A stretch with nothing over
+  it that covers cut off from every door comes with the first of them to go. Once both are found, a place and its
+  room meet with no line and no gap. The drawings, zoomed out and in Outline, are as the game's own map is, and hold back
+  only what is behind a wall. No name on the page says what a
   room is.
 
 ## Things to pick up
@@ -182,7 +188,7 @@ Done when: a thing ticks itself by the save's own word, and none is drawn that t
 - **HK-50** Charms, charm notches, mask shards, vessel fragments, ore, eggs, relics, keys, chests and the
   abilities that lie about are each pinned once, where the room's own file has it, to a thousandth of a
   tile. Geo rocks aren't. One that isn't in its room's file stops the build.
-- **HK-51** One that is there is a "?", and is named and ticked once it is taken: a charm or an ability at once, the rest
+- **HK-51** One that is there is a "?", and is named, a charm by its own name, and ticked once it is taken: a charm or an ability at once, the rest
   when the game writes them down, as the player leaves the room or rests.
 - **HK-52** Where the save has no word of one in a room been in, or can't be read, it isn't drawn, at any
   level. In a room not been in it is there, and in one come to for the first time until it is left.
@@ -199,4 +205,3 @@ Done when: a thing ticks itself by the save's own word, and none is drawn that t
 - Enemies: the core can't yet tell where they stand in this build of Unity (`readUnityPlaces` is
   refused), and a guess is worse than none.
 - Rooms the game's own map leaves out: shops, dreams, the White Palace, Godhome.
-- The rooms' own scenery behind the ground: the game's drawings of them are its map.

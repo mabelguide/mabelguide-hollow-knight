@@ -631,23 +631,33 @@ function lay(row: usize): void {
 /* the squares of the room's ground, four to a unit: what a square is (GROUND_IS in room-paint.ts) */
 const REACHED = 1;
 const HIDDEN = 2;
+/* open, and another picture's: this one ends where that one starts, with no line between */
+const NEXT = 3;
 const PER_UNIT: f32 = 4;
 /* its picture goes this far past the open ground, in the game's units, and fades over this much */
 const RIM: f32 = 1;
 const FADE: f32 = 0.4;
 /* how near a hidden place it stops */
 const CLEAR: f32 = 0.13;
+/* how far it goes over the next picture's part, so that no gap shows between the two: a pixel */
+const OVERLAP: f32 = 0.0625;
 const EDGE: f32 = 0.22;
-/* the look, as floats: three curves of 256, the saturation, how much it is lifted, the floor it is
- * lifted from (3) and the line along the ground (3) */
+/* the look, as floats: three curves of 256, the saturation, the floor it is lifted from (3), the line
+ * along the ground (3) and what each of 1024 steps of brightness is lifted to */
 const CURVE = 256;
-const LOOK_FLOATS = 3 * CURVE + 8;
+const LIFTS = 1024;
+const COLOURS_AT = (3 * CURVE + 1) * 4;
+const LIFTED_AT = COLOURS_AT + 6 * 4;
+const LOOK_FLOATS = 3 * CURVE + 7 + LIFTS;
 
-/* the look, how far each square is from the open ground, from the rest, and from a hidden place */
+/* the look, how far each square is from the open ground, from the rest, from a hidden place, from
+ * this picture's own ground and from the next one's */
 let look: usize = 0;
 let outside: usize = 0;
 let inside: usize = 0;
 let hidden: usize = 0;
+let mine: usize = 0;
+let next: usize = 0;
 let squaresWide: i32 = 0;
 let squaresHigh: i32 = 0;
 
@@ -659,21 +669,24 @@ function readLook(at: i32, squaresAcross: i32, squaresUp: i32): i32 {
   outside = end;
   inside = outside + (count << 2);
   hidden = inside + (count << 2);
-  if (!fits(hidden + (count << 2))) return NO_MEMORY;
+  mine = hidden + (count << 2);
+  next = mine + (count << 2);
+  if (!fits(next + (count << 2))) return NO_MEMORY;
   squaresWide = squaresAcross;
   squaresHigh = squaresUp;
-  distances(squares, squaresAcross, squaresUp, outside, REACHED, true);
-  distances(squares, squaresAcross, squaresUp, inside, REACHED, false);
-  distances(squares, squaresAcross, squaresUp, hidden, HIDDEN, true);
-  const lift = <f64>load<f32>(look, 3 * CURVE * 4 + 4);
-  for (let i = 0; i < LIFTS; i++) store<f32>(LIFTED + (i << 2), <f32>(1 - Math.pow(1 - <f64>i / (LIFTS - 1), lift)));
+  const open = 1 << REACHED | 1 << NEXT;
+  distances(squares, squaresAcross, squaresUp, outside, open);
+  distances(squares, squaresAcross, squaresUp, inside, ~open);
+  distances(squares, squaresAcross, squaresUp, hidden, 1 << HIDDEN);
+  distances(squares, squaresAcross, squaresUp, mine, 1 << REACHED);
+  distances(squares, squaresAcross, squaresUp, next, 1 << NEXT);
   return OK;
 }
 
 /* grades the band and cuts it to the ground */
 function finish(): void {
   const saturation = load<f32>(look, 3 * CURVE * 4);
-  const colours = look + 3 * CURVE * 4 + 8;
+  const colours = look + COLOURS_AT;
   const acrossEach = <f32>squaresWide / <f32>width;
   const upEach = <f32>squaresHigh / <f32>height;
   for (let y = bandTop; y < bandBottom; y++)
@@ -682,7 +695,8 @@ function finish(): void {
       const sx = min(<f32>squaresWide - 1.001, max(<f32>0, (<f32>x + 0.5) * acrossEach - 0.5));
       const sy = min(<f32>squaresHigh - 1.001, max(<f32>0, (<f32>(height - y) - 0.5) * upEach - 0.5));
       const far = near(outside, squaresWide, sx, sy) - near(inside, squaresWide, sx, sy);
-      const alpha = near(hidden, squaresWide, sx, sy) < CLEAR ? <f32>0 : clamp((RIM - far) / FADE);
+      const isOwn = near(mine, squaresWide, sx, sy) <= near(next, squaresWide, sx, sy) + OVERLAP;
+      const alpha = !isOwn || near(hidden, squaresWide, sx, sy) < CLEAR ? <f32>0 : clamp((RIM - far) / FADE);
       if (alpha <= 0) { store<u32>(to, 0); continue; }
       const from = canvas + ((<usize>(y - bandTop) * width + x) << 4);
       const r = graded(look, from, 0);
@@ -722,9 +736,6 @@ export function halve(): i32 {
   return <i32>small;
 }
 
-const LIFTS = 1024;
-const LIFTED = memory.data(LIFTS * 4);
-
 @inline
 function clamp(v: f32): f32 { return min(<f32>1, max(<f32>0, v)); }
 
@@ -736,7 +747,7 @@ function graded(look: usize, from: usize, k: usize): f32 {
 
 @inline
 function final(colours: usize, k: usize, v: f32, base: f32, line: f32): u8 {
-  const lifted = load<f32>(LIFTED + (<usize>nearest(clamp(v) * <f32>(LIFTS - 1)) << 2));
+  const lifted = load<f32>(look + LIFTED_AT + (<usize>nearest(clamp(v) * <f32>(LIFTS - 1)) << 2));
   const floor = load<f32>(colours + (k << 2)) * base;
   const shown = floor + lifted * (1 - floor);
   return <u8>nearest(clamp(shown + (load<f32>(colours + (k << 2), 12) - shown) * line) * 255);
@@ -753,11 +764,11 @@ function near(field: usize, across: i32, x: f32, y: f32): f32 {
   return (load<f32>(at) * (1 - a) + load<f32>(at, 4) * a) * (1 - b) + (load<f32>(over) * (1 - a) + load<f32>(over, 4) * a) * b;
 }
 
-/* how far each square is, in units, from the nearest that is `kind` (or that isn't): about */
-function distances(squares: usize, w: i32, h: i32, out: usize, kind: i32, is: bool): void {
+/* how far each square is, in units, from the nearest of these kinds, a bit each: about */
+function distances(squares: usize, w: i32, h: i32, out: usize, kinds: i32): void {
   const n = <usize>w * h;
   const diagonal: f32 = 1.4142135;
-  for (let i: usize = 0; i < n; i++) store<f32>(out + (i << 2), (load<u8>(squares + i) == <u8>kind) == is ? <f32>0 : <f32>1e9);
+  for (let i: usize = 0; i < n; i++) store<f32>(out + (i << 2), (kinds >> (load<u8>(squares + i) & 3)) & 1 ? <f32>0 : <f32>1e9);
   for (let pass = 0; pass < 2; pass++) {
     const step = pass == 0 ? -1 : 1;
     const back = step * w;

@@ -35,6 +35,14 @@ export class Grid {
 
     /** Fills what lies in an odd number of these closed lines. */
     fill(paths: ReadonlyArray<readonly Point[]>): void {
+        this.eachRunIn(paths, (from, to) => this.cells.fill(GROUND, from, to));
+    }
+
+    /** The squares in an odd number of these closed lines, a run along a row at a time. */
+    eachRunIn(
+        paths: ReadonlyArray<readonly Point[]>,
+        each: (from: number, to: number) => void,
+    ): void {
         const edges = paths.flatMap(path =>
             path.map((p, i) => [p, path[(i + 1) % path.length] ?? p] as const),
         );
@@ -48,16 +56,12 @@ export class Grid {
             for (const [[ax, ay], [bx, by]] of edges)
                 if (ay > y !== by > y) cuts.push(ax + ((y - ay) * (bx - ax)) / (by - ay));
             cuts.sort((a, b) => a - b);
-            for (let i = 0; i + 1 < cuts.length; i += 2)
-                this.fillRow(row, cuts[i] ?? 0, cuts[i + 1] ?? 0);
+            for (let i = 0; i + 1 < cuts.length; i += 2) {
+                const left = Math.max(0, Math.ceil((cuts[i] ?? 0) * PER_UNIT - 0.5));
+                const right = Math.min(this.width, Math.ceil((cuts[i + 1] ?? 0) * PER_UNIT - 0.5));
+                if (left < right) each(row * this.width + left, row * this.width + right);
+            }
         }
-    }
-
-    private fillRow(row: number, from: number, to: number): void {
-        const left = Math.max(0, Math.ceil(from * PER_UNIT - 0.5));
-        const right = Math.min(this.width, Math.ceil(to * PER_UNIT - 0.5));
-        if (left < right)
-            this.cells.fill(GROUND, row * this.width + left, row * this.width + right);
     }
 
     /** Fills an open line, a square thick. */
@@ -107,6 +111,18 @@ export class Grid {
         return { count, edge };
     }
 
+    /** The squares beside one: left, right, under and over it. */
+    beside(at: number): number[] {
+        const { width, cells } = this;
+        const x = at % width;
+        return [
+            ...(x > 0 ? [at - 1] : []),
+            ...(x < width - 1 ? [at + 1] : []),
+            ...(at >= width ? [at - width] : []),
+            ...(at + width < cells.length ? [at + width] : []),
+        ];
+    }
+
     /** How far each square is from the nearest ground, or only from the nearest floor: ground with
      * open air over it. About. */
     distancesFrom(what: 'ground' | 'floor'): Float32Array {
@@ -140,7 +156,7 @@ export class Grid {
 
     /* the nearest open square within two units: a door stands just outside its room, a bench in its
      * own ground */
-    private openNear(x: number, y: number): number {
+    openNear(x: number, y: number): number {
         const reach = 2 * PER_UNIT;
         let [best, nearest] = [-1, Infinity];
         for (let row = Math.floor(y) - reach; row <= y + reach; row++)

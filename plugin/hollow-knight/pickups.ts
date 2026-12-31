@@ -1,6 +1,7 @@
 import { guard, type Condition } from '@mabelguide/sdk';
 import { need } from '../unity/need.js';
 import { hasBit, setBits } from './bits.js';
+import { charmOf } from './items.js';
 import { findRoom } from './rooms.js';
 
 /*
@@ -182,6 +183,7 @@ export interface Pickup {
     readonly name: string;
     /** the object it hangs from, where the name alone is two things' */
     readonly under: string | undefined;
+    /** a charm's is its own name: the map says it only once it is taken */
     readonly label: string;
     readonly isLater: boolean;
     readonly field: PickupField | undefined;
@@ -234,7 +236,7 @@ function rowOf(line: string, n: number): Pickup {
         scene,
         name,
         under,
-        label: LABELS[kind],
+        label: (field && charmOf(field)) ?? LABELS[kind],
         isLater: marks.includes('later'),
         field:
             field === undefined

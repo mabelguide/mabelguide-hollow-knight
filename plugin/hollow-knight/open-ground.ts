@@ -11,8 +11,10 @@ import type { RoomFile } from './room-file.js';
  */
 
 /* the first number a hidden place's squares are given: each place has its own */
-const FIRST_POCKET = 8;
+export const FIRST_POCKET = 8;
 const MOST_POCKETS = 200;
+/** past the last number a hidden place's squares can have */
+export const PAST_HIDDEN = 210;
 /* a gap this small, in squares, is a seam between two shapes */
 const SMALLEST = 4 * PER_UNIT * PER_UNIT;
 /* open along more of the room's edge than a door is: the outside */
@@ -29,6 +31,8 @@ export interface Pocket {
 export interface OpenGround {
     readonly grid: Grid;
     readonly pockets: readonly Pocket[];
+    /** where a player comes to be in the room */
+    readonly seeds: readonly Point[];
 }
 
 export function openGroundOf(room: RoomFile): OpenGround {
@@ -50,7 +54,7 @@ export function openGroundOf(room: RoomFile): OpenGround {
         grid,
         [...room.ways, ...room.things].map(t => t.at),
     );
-    return { grid, pockets };
+    return { grid, pockets, seeds };
 }
 
 /*

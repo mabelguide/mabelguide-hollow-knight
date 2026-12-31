@@ -8,9 +8,11 @@ import {
     sprite,
     SPRITE_PIXELS,
     texture,
+    type FakeFile,
     type FakeThing,
 } from '../unity/game.fixtures.js';
 import { CLASS } from '../unity/serialized-file.js';
+import { stateMachine, type FakeMachine } from '../unity/state-machine.fixtures.js';
 import type { Point } from '../unity/scene.js';
 import { AREAS } from './areas.js';
 import { PICKUPS } from './pickups.js';
@@ -56,6 +58,48 @@ const roomsOf = (perArea: number, hasStory = false): readonly FakeRoom[] =>
     );
 export const FAKE_ROOMS = roomsOf(2);
 
+/** Waits for the player, and then fades what it is on to nothing. */
+export const FADES: FakeMachine = {
+    states: [
+        { name: 'Wait', actions: [{ name: 'Trigger2dEvent' }], ways: { IN: 'Fade' } },
+        {
+            name: 'Fade',
+            actions: [
+                {
+                    name: 'iTweenFadeTo',
+                    given: { gameObject: { owner: true }, alpha: { count: 0 } },
+                },
+            ],
+        },
+    ],
+};
+/** the covered end: from here on, up to under the shelf */
+export const COVERED_X = 46;
+const COVERED_TOP = 10;
+const coverOf = (file: FakeFile, name: string): FakeThing => {
+    const [w, h] = [WIDTH - 2 - COVERED_X, COVERED_TOP - FLOOR];
+    /* a triangle twice as big, so that it fills them */
+    const dark = file.object(CLASS.sprite, sprite('the dark', [w, h], [2, 2]));
+    return {
+        name,
+        at: [COVERED_X + w / 2, FLOOR + h / 2],
+        depth: -1,
+        parts: [renderer(dark, { colour: [0, 0, 0, 1] })],
+        scripts: {
+            PersistentBoolItem: new ByteWriter().zeros(16),
+            PlayMakerFSM: stateMachine(FADES),
+        },
+    };
+};
+/* one block of a packed picture, or four pixels of a plain one */
+const sceneryOf = (folder: FakeFolder, file: FakeFile, packed: number): FakeThing => {
+    const at = folder.stream(new Uint8Array(4 * 4 * 4).fill(255));
+    const sheet = file.object(CLASS.texture, texture([4, 4], packed, at));
+    const place = { texture: sheet, from: [0, 0] as const };
+    const drawn = file.object(CLASS.sprite, sprite('a plant', [0.4, 0.4], [2, 2], place));
+    return { name: 'a plant', at: [30, FLOOR + 1], depth: 1, parts: [renderer(drawn)] };
+};
+
 export interface WorldOptions {
     /** to an area: any past the second is like the second */
     readonly rooms?: number;
@@ -69,6 +113,11 @@ export interface WorldOptions {
     readonly pickupAt?: Point;
     /** a piece of a room, drawn over the right half of it, by the name of the piece */
     readonly piece?: string;
+    /** the right end of each area's first room is in the dark until the player steps in, and this is
+     * what the save remembers that by */
+    readonly cover?: string;
+    /** each area's first room has a sprite before its wall, packed this way */
+    readonly packed?: number;
     /** the first room of each area has a drawing with nothing on it */
     readonly isBlank?: boolean;
     /** a room's drawing is this many times wider for its height than the room */
@@ -249,6 +298,8 @@ export function fakeWorld(
         without,
         pickupAt = PICKUP_AT,
         piece,
+        cover,
+        packed,
         isBlank,
         squeeze = 1,
     }: WorldOptions = {},
@@ -260,6 +311,8 @@ export function fakeWorld(
         const file = folder.scene(room.scene);
         file.add(tileMap);
         file.add(sceneManager());
+        if (room.side === 0 && cover !== undefined) file.add(coverOf(file, cover));
+        if (room.side === 0 && packed !== undefined) file.add(sceneryOf(folder, file, packed));
         const things = [...thingsIn(room, isOpen), ...pickupsIn(room, pickupAt)].filter(
             t => t.name !== without,
         );

@@ -4,6 +4,9 @@ import type { UnityGame } from '../unity/game-files.js';
 import { Scene } from '../unity/scene.js';
 import { AREAS } from './areas.js';
 import { partsOf, pictureIds } from './close-ups.js';
+import { coveredGround } from './covered-ground.js';
+import { coversOf } from './covers.js';
+import { firstLook } from './first-look.js';
 import { partShown } from './frame.js';
 import type { MapRoom } from './game-map.js';
 import { roomKey } from './hash.js';
@@ -54,10 +57,13 @@ export function buildRoomPictures(
         /* read once for all that is asked of it: a file can be read only a few times over */
         const scene = new Scene(game.scene(room.scene));
         const file = readRoomFile(game, room.scene, [], scene);
-        const { grid, pockets } = openGroundOf(file);
-        const parts = partsOf({ room, part: partShown(file, grid, room), grid, pockets }, drawings);
+        const open = openGroundOf(file);
+        const first = firstLook(game, scene);
+        const covered = coveredGround(open, coversOf(game, scene, first));
+        const plan = { room, part: partShown(file, open.grid, room), ...open, covered };
+        const parts = partsOf(plan, drawings);
         if (parts.length === 0) return [];
-        const { pieces } = sceneryOf(game, scene);
+        const { pieces } = sceneryOf(game, scene, first);
         const light = readRoomLight(game, scene.file);
         const lift = liftOf(room.area);
         return parts.flatMap(({ cell, from, squares }) => {

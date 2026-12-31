@@ -18,7 +18,8 @@ export const HERE_SET = 'here';
 /** the rooms a grub was freed in, and whether there is one: no count, for one room has three */
 export const GRUBS_SET = 'grubs';
 
-/** the walls and floors the player has broken, for the hidden places behind them */
+/** the walls and floors the player has broken, and the covers they have lifted by stepping in, for the
+ * hidden places behind them */
 export const BROKEN_SET = 'broken';
 
 export const FLAG_SETS = [VISITED_SET, REACHED_SET, HERE_SET, GRUBS_SET, BROKEN_SET];
@@ -30,6 +31,11 @@ const BREAKABLE = /break|quake/i;
 /* these fall under the player, and hide nothing */
 const FALLS = /collapser/i;
 export const isWall = (name: string): boolean => BREAKABLE.test(name) && !FALLS.test(name);
+
+/* and for what covers one until the player steps in */
+const COVERS = /mask/i;
+/** Whether the save's record of this name can be of what hides a place. */
+export const isHider = (name: string): boolean => isWall(name) || COVERS.test(name);
 
 const WALL_BITS = 1 << 15;
 export const wallBit = (scene: string, wall: string): number =>
@@ -72,6 +78,7 @@ const ANY_GRUB = ROOMS.length;
 /** Whether any grub at all is home. */
 export const isAnyGrubHome: Condition = hasBit(GRUBS_SET, ANY_GRUB);
 
+/** Whether a wall is broken, or a cover lifted. */
 export const isBroken = (scene: string, wall: string): Condition =>
     hasBit(BROKEN_SET, wallBit(scene, wall));
 

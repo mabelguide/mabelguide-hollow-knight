@@ -22,6 +22,7 @@ import {
     wallBits,
 } from './bits.js';
 import { roomKey } from './hash.js';
+import { PICKUPS } from './pickups.js';
 import { ROOMS } from './rooms.js';
 import { FakeGame, VITALS, type FakeState } from './running.fixtures.js';
 import { QUERY } from './running.js';
@@ -261,6 +262,24 @@ describe('what the save says (HK-24)', () => {
         ]);
         game.enter('Menu_Title');
         expect(poll().flags).toMatchObject({ [STORY_KNOWN]: false });
+    });
+
+    it('HK-59: the covers lifted are with them, those over a thing to pick up too', () => {
+        const row = need(
+            PICKUPS.find(p => p.covers.length > 0),
+            'none is covered',
+        );
+        const [over = ''] = row.covers;
+        const things = [
+            { scene: HERE, id: 'Remasker', isDone: true },
+            { scene: HERE, id: 'Secret Mask', isDone: false },
+            { scene: row.scene, id: over, isDone: true },
+        ];
+        const now = start({ things }).poll().flagSets;
+        const lifted = [wallBit(HERE, 'Remasker'), wallBit(row.scene, over)];
+        expect(now?.[BROKEN_SET]).toEqual(wallBits(lifted));
+        const left = things.map(t => ({ ...t, isDone: false }));
+        expect(start({ things: left }).poll().flagSets?.[BROKEN_SET]).toEqual(wallBits([]));
     });
 
     it('the walls broken are those the save has as broken, and nothing else in a room', () => {

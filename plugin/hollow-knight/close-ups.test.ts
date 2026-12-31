@@ -1,9 +1,10 @@
-import type { AssetOutput, LocationMeta } from '@mabelguide/sdk';
+import { evaluate, GameStateSchema, type AssetOutput, type LocationMeta } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { need } from '../unity/need.js';
 import type { Point } from '../unity/scene.js';
 import { AREAS } from './areas.js';
+import { BROKEN_SET, roomBits, VISITED_SET, wallBit, wallBits } from './bits.js';
 import { layerOf, onPaper } from './drawing.fixtures.js';
 import { hollowKnightExtractor } from './extractor.js';
 import { roomKey } from './hash.js';
@@ -12,7 +13,15 @@ import { WHOLE_MAP_ID } from './map.js';
 import { ROOM_PARTS } from './room-pictures.js';
 import { PIECES, ROOMS } from './rooms.js';
 import { wasmInputs } from './wasm.fixtures.js';
-import { fakeWorld, FLOOR, HEIGHT, SECRET_AT, WIDTH, type WorldOptions } from './world.fixtures.js';
+import {
+    COVERED_X,
+    fakeWorld,
+    FLOOR,
+    HEIGHT,
+    SECRET_AT,
+    WIDTH,
+    type WorldOptions,
+} from './world.fixtures.js';
 
 /* HK-56 and HK-59, on a made-up world of two rooms an area. */
 
@@ -50,17 +59,20 @@ async function build(options: WorldOptions = {}) {
             .flatMap(o => (o.kind === 'image' ? [[o.id, o] as const] : [])),
     );
     const { from, cells } = closeUpIn(places.get(AREA));
-    /** how solid a cell's picture is where a point of a room is on the map; null past its end */
-    const alphaAt = (cell: string, scene: string, at: Point): number | null => {
+    /** a cell's picture where a point of a room is on the map; null past its end */
+    const inkAt = (cell: string, scene: string, at: Point): number[] | null => {
         const { box, images: named } = need(cells[cell], `no picture of ${cell}`);
         const { width, height, pixels } = need(images.get(named.at(-1)?.id ?? ''), 'not built');
         const [u, v] = onPaper(places.get(roomKey(scene)), at);
         const x = Math.floor(((u - box[0]) / box[2]) * width);
         const y = Math.floor(((v - box[1]) / box[3]) * height);
         const isIn = x >= 0 && y >= 0 && x < width && y < height;
-        return isIn ? (pixels[(y * width + x) * 4 + 3] ?? 0) : null;
+        const first = (y * width + x) * 4;
+        return isIn ? [...pixels.subarray(first, first + 4)] : null;
     };
-    return { places, closeUpIn, images, from, cells, alphaAt };
+    /** and how solid it is there */
+    const alphaAt = (...at: Parameters<typeof inkAt>): number | null => inkAt(...at)?.[3] ?? null;
+    return { places, closeUpIn, images, from, cells, alphaAt, inkAt };
 }
 
 const OPEN: Point = [30, FLOOR + 4];
@@ -116,6 +128,13 @@ describe('the rooms close up (HK-56)', () => {
         }
     });
 
+    it('HK-57: a room with a picture packed in a way that isn’t read is refused, by its name', async () => {
+        await expect(build({ packed: 10 })).rejects.toThrow(
+            `${ROOM}: 1 pictures are packed in a way that isn't read`,
+        );
+        expect((await build({ packed: 4 })).images.size).toBeGreaterThan(0);
+    });
+
     it('HK-56: a folder without the files the rooms are drawn from has its maps, and says so', () => {
         const extractor = hollowKnightExtractor();
         const { assets, notes } = extractor.listAssets(fakeWorld().inputs(), 'folder');
@@ -148,6 +167,59 @@ describe('what a picture gives away (HK-59)', () => {
         expect(alphaAt(pieceKey(PIECE), ROOM, right)).toBe(255);
         expect(alphaAt(pieceKey(PIECE), ROOM, left) ?? 0).toBe(0);
     });
+
+    it('HK-59: a hidden place keeps its own in a room the game’s map draws in parts', async () => {
+        const { alphaAt } = await build({ piece: PIECE });
+        expect(alphaAt(`${roomKey(ROOM)}-0`, ROOM, SECRET_AT)).toBe(255);
+        for (const cell of [roomKey(ROOM), pieceKey(PIECE)])
+            expect(alphaAt(cell, ROOM, SECRET_AT) ?? 0, cell).toBe(0);
+    });
+
+    it.each([undefined, PIECE])(
+        'HK-59: a place the game keeps covered is in no picture but its own, which shows once the save has it uncovered (%s)',
+        async piece => {
+            const cover = 'Secret Mask';
+            const { alphaAt, inkAt, places } = await build({ cover, piece });
+            const own = `${roomKey(ROOM)}-c0`;
+            const around = piece === undefined ? roomKey(ROOM) : pieceKey(piece);
+            const covered: Point = [COVERED_X + 4, FLOOR + 3];
+            expect(alphaAt(own, ROOM, covered)).toBe(255);
+            for (const cell of [roomKey(ROOM), around, `${roomKey(ROOM)}-0`])
+                expect(alphaAt(cell, ROOM, covered) ?? 0, cell).toBe(0);
+            /* where the dark ended, the two meet: no gap, no line, no more of the one in the other */
+            const ground = inkAt(own, ROOM, covered);
+            for (let x = COVERED_X - 1; x < COVERED_X + 1; x += 1 / 32) {
+                const both = [around, own].map(c => inkAt(c, ROOM, [x, FLOOR + 3]));
+                const solid = both.filter(ink => ink?.[3] === 255);
+                expect(solid.length, `${x}`).toBeGreaterThan(0);
+                for (const ink of solid) expect(ink, `${x}`).toEqual(ground);
+            }
+            expect(alphaAt(around, ROOM, [COVERED_X + 0.3, FLOOR + 3])).toBe(0);
+
+            const { secretWhen } = layerOf(places.get(AREA));
+            const when = need(secretWhen?.[own], 'not held back');
+            const now = (scenes: string[], lifted: string[]) =>
+                evaluate(
+                    when,
+                    GameStateSchema.parse({
+                        phase: 'in_stage',
+                        provenance: { source: 'ram', asOf: 0 },
+                        locationId: roomKey(ROOM),
+                        position: null,
+                        objectives: {},
+                        flags: {},
+                        flagSets: {
+                            [VISITED_SET]: roomBits(scenes),
+                            [BROKEN_SET]: wallBits(lifted.map(name => wallBit(ROOM, name))),
+                        },
+                    }),
+                );
+            expect(now([ROOM], [])).toBe('unmet');
+            expect(now([ROOM], ['Secret Mask (1)'])).toBe('unmet');
+            expect(now([OTHER], [cover])).toBe('unmet');
+            expect(now([ROOM], [cover])).toBe('met');
+        },
+    );
 
     it('HK-59: no name on the page says what is in a room', async () => {
         const { cells, images } = await build({ piece: PIECE });

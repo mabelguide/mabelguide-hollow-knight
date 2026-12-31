@@ -9,6 +9,7 @@ import {
     ELSE_SQUARE,
     HIDDEN_SQUARE,
     MODULE,
+    NEXT_SQUARE,
     OPEN_SQUARE,
     PIXELS_A_UNIT,
     RoomPainter,
@@ -208,6 +209,33 @@ describe('a room’s picture (HK-57)', () => {
         const open = await paint({ cells: x => (x < 6 ? OPEN_SQUARE : ELSE_SQUARE) });
         expect(inkAt(open, [2.3, 2])[3]).toBeGreaterThan(0);
         expect(inkAt(open, [3, 2])[3]).toBe(0);
+    });
+
+    it('HK-59: two that open onto each other meet with no line, no gap and no more than a pixel of both', async () => {
+        const [left, right] = [
+            await paint({ cells: x => (x < 8 ? OPEN_SQUARE : NEXT_SQUARE) }),
+            await paint({ cells: x => (x < 8 ? NEXT_SQUARE : OPEN_SQUARE) }),
+        ];
+        const pixel = 1 / PIXELS_A_UNIT;
+        const alpha = (picture: Picture, x: number) => inkAt(picture, [x, 2])[3];
+        for (let x = 1 + pixel / 2; x < 3; x += pixel) {
+            const [here, there] = [alpha(left, x), alpha(right, x)];
+            expect(Math.max(here ?? 0, there ?? 0), `${x}`).toBe(255);
+            if (x < 2 - 2 * pixel) expect(there, `${x}`).toBe(0);
+            if (x > 2 + 2 * pixel) expect(here, `${x}`).toBe(0);
+            const shown = inkAt(here === 255 ? left : right, [x, 2]);
+            expect(shown, `${x}`).toEqual([200, 100, 50, 255]);
+        }
+    });
+
+    it('HK-57: a texture with fewer bytes than its size takes is refused, never filled from the next', async () => {
+        for (const format of [RGBA32, DXT5, BC7]) {
+            const wanted = format === RGBA32 ? 64 : 16;
+            const short = repeat([1, 2, 3, 4]).slice(0, wanted - 1);
+            await expect(paint({ format, pixels: short }), `${format}`).rejects.toThrow(
+                `${wanted - 1} bytes for 4 by 4`,
+            );
+        }
     });
 
     it('HK-57: is lifted out of the dark: nothing open is as dark as the page', async () => {

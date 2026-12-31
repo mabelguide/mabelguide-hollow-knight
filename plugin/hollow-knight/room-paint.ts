@@ -4,7 +4,7 @@ import type { FoundObject, UnityGame } from '../unity/game-files.js';
 import { need } from '../unity/need.js';
 import { Atlases, type OnSheet, type Picture } from '../unity/cut-sprite.js';
 import { readSprite, type Sprite } from '../unity/sprite.js';
-import { BC7, DXT5, findTexture, PIXEL_BYTES, RGBA32 } from '../unity/texture.js';
+import { bytesWanted, findTexture, PIXEL_BYTES } from '../unity/texture.js';
 import type { AreaId } from './areas.js';
 import { AREA_COLOURS } from './colours.js';
 import type { Point } from '../unity/scene.js';
@@ -28,9 +28,6 @@ const PAINT_FAULTS: Readonly<Record<string, string>> = {
     '-4': 'a shape that isn’t whole',
 };
 
-/* the packings the module reads */
-const READ = new Set([RGBA32, DXT5, BC7]);
-
 /* words each, as the module reads them */
 const SHAPE_WORDS = 5;
 const DRAWING_WORDS = 16;
@@ -46,16 +43,17 @@ const MOST_TEXTURE_BYTES = 64 * 1024 * 1024;
 const MOST_READ_BYTES = 64 * 1024 * 1024;
 
 const [OVER, SCREEN, LINEAR_LIGHT] = [0, 1, 2];
-const BLENDS: ReadonlyMap<string, number> = new Map([
+/** the materials that lay light on what is there */
+export const BLENDS: ReadonlyMap<string, number> = new Map([
     ['UIBlendScreen', SCREEN],
     ['UIBlendLinearLight', LINEAR_LIGHT],
 ]);
 /* the materials whose colours the room's light reaches */
 const LIT = /^(Crossroads_Material|SwayingGrass|.*[Ll]it|.*_Material)/;
 
-/** What a square of the ground is to the module: to be shown, or cut out even where the picture
- * runs past what is shown. */
-export const [ELSE_SQUARE, OPEN_SQUARE, HIDDEN_SQUARE] = [0, 1, 2];
+/** What a square of the ground is to the module: to be shown, cut out even where the picture runs
+ * past what is shown, or open ground that another picture shows, which this one ends at. */
+export const [ELSE_SQUARE, OPEN_SQUARE, HIDDEN_SQUARE, NEXT_SQUARE] = [0, 1, 2, 3];
 
 /** Pixels of a picture to one of the game's units: about the most the closest look shows. */
 export const PIXELS_A_UNIT = 16;
@@ -84,6 +82,8 @@ export interface RoomPicture extends Picture {
 /* how dark the ground's colour is where the room is darkest */
 const FLOOR_SHARE = 0.25;
 const LIFT_POWER = 2.4;
+/* the steps of brightness the module looks a pixel's up in */
+const LIFTS = 1024;
 
 export function liftOf(area: AreaId): Lift {
     const { ground, line } = AREA_COLOURS[area];
@@ -259,7 +259,8 @@ export class RoomPainter {
         if (held) return held;
         const found = findTexture(texture);
         const { width, height, format } = found;
-        const number = READ.has(format) ? this.call(name, 'sheet', format, width, height) : null;
+        const isRead = bytesWanted(found) !== null;
+        const number = isRead ? this.call(name, 'sheet', format, width, height) : null;
         const known = { number, found };
         this.textures.set(key, known);
         return known;
@@ -354,8 +355,8 @@ function lookOf({ light, lift }: RoomToPaint): Float32Array {
     return Float32Array.from([
         ...curves,
         light.saturation,
-        lift.power,
         ...lift.floor,
         ...lift.line,
+        ...Array.from({ length: LIFTS }, (_, i) => 1 - (1 - i / (LIFTS - 1)) ** lift.power),
     ]);
 }

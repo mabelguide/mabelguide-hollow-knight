@@ -179,6 +179,9 @@ const CHARM_NAMES = [
     'Weaversong',
     'Grimmchild',
 ];
+/** What Items calls a charm by the save's word for having it; undefined for any other word. */
+export const charmOf = (field: string): string | undefined =>
+    CHARM_NAMES[Number(/^gotCharm_(\d+)$/.exec(field)?.[1]) - 1];
 const CHARM_NUMBERS = CHARM_NAMES.map((_, i) => i + 1);
 
 type CharmForm = (now: CharmRead) => boolean;

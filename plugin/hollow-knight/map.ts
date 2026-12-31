@@ -30,13 +30,16 @@ import { boxesOf, laidIn, pieceKey, type Drawings } from './map-pictures.js';
 import type { Picture } from '../unity/cut-sprite.js';
 import { hiddenPickups, pinIn, pinsOf, stepPins, toWorld } from './pins.js';
 import {
+    coveredKey,
     fitOf,
+    isPlaceFound,
     isPocketOpen,
     pathPoint,
     pocketKey,
     planRoom,
     shapeOf,
     wallsOf,
+    type CoveredPlan,
     type RoomPlan,
 } from './room-drawing.js';
 import { ownNameOf, type RoomRow } from './rooms.js';
@@ -211,6 +214,12 @@ const secret = (plans: readonly RoomPlan[]): Record<string, Condition> =>
         ]),
     );
 
+/* cells that draw nothing but a picture close up: the flat drawings are as the game's own map is */
+const coveredPlaces = (plans: readonly CoveredPlan[]): When[] =>
+    plans.flatMap(plan =>
+        plan.covered.places.map((_, n): When => [coveredKey(plan.room, n), isPlaceFound(plan, n)]),
+    );
+
 /* a layer needs three points that say where it lies */
 const cornersOf = ({ width, height }: { width: number; height: number }, fit: Fit) =>
     [
@@ -252,7 +261,7 @@ function calledIn(area: Area, room?: RoomRow): { name: string; reachedWhen: Cond
 }
 
 export function buildAreaMap(
-    plans: readonly RoomPlan[],
+    plans: readonly CoveredPlan[],
     map: GameMap,
     area: Area,
     drawings: Drawings,
@@ -262,7 +271,10 @@ export function buildAreaMap(
         all.filter(m => m.area.id === area.id);
     const pins = pinsOf(plans, { marks: own(map.marks), grubs: own(map.grubs) }, paper.fit);
     const closeUp = closeUpOf(plans, paper.fit, drawings);
-    const secretWhen = { ...secret(plans), ...Object.fromEntries(hiddenPickups(plans)) };
+    const secretWhen = {
+        ...secret(plans),
+        ...Object.fromEntries([...coveredPlaces(plans), ...hiddenPickups(plans)]),
+    };
     /* a room goes by its area's name, so it is as reached as its area: the app keeps back the name
      * of any place not reached, wherever it stands */
     const locationWith = (fit: Fit, room?: RoomRow): LocationMeta => {

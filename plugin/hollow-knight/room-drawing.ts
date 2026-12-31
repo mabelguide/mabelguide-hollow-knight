@@ -1,11 +1,13 @@
 import { extent, type Condition } from '@mabelguide/sdk';
+import { need } from '../unity/need.js';
 import type { Point } from '../unity/scene.js';
 import { isBroken, isVisited } from './bits.js';
 import { fitPart, onMap, partShown, put, usedPart, type Fit } from './frame.js';
+import type { CoveredGround } from './covered-ground.js';
 import type { Box, MapRoom } from './game-map.js';
 import { type Grid, PER_UNIT, REACHED, SKY } from './grid.js';
 import { roomKey } from './hash.js';
-import { openGroundOf, type Pocket } from './open-ground.js';
+import { openGroundOf, type OpenGround, type Pocket } from './open-ground.js';
 import { outlinesOf, ROUGH, TRUE } from './outline.js';
 import type { RoomFile, Thing, WayOut } from './room-file.js';
 
@@ -39,10 +41,17 @@ export interface RoomPlan {
     readonly spots: readonly Thing[];
     readonly pickups: RoomFile['pickups'];
     readonly grid: Grid;
+    readonly seeds: OpenGround['seeds'];
+}
+
+/** With the places the game keeps covered until the player steps in: asked only where rooms are seen
+ * close up. */
+export interface CoveredPlan extends RoomPlan {
+    readonly covered: CoveredGround;
 }
 
 export function planRoom(room: MapRoom, file: RoomFile): RoomPlan {
-    const { grid, pockets } = openGroundOf(file);
+    const { grid, pockets, seeds } = openGroundOf(file);
     const { width, height } = file;
     const part = partShown(file, grid, room);
     const ways = file.ways.map(w => ({ ...w, at: within(w.at, width, height) }));
@@ -74,6 +83,7 @@ export function planRoom(room: MapRoom, file: RoomFile): RoomPlan {
         spots: file.spots,
         pickups: file.pickups,
         grid,
+        seeds,
     };
 }
 
@@ -142,6 +152,24 @@ export const pocketKey = (room: MapRoom, n: number) => `${roomKey(room.scene)}-$
 export const isPocketOpen = ({ room, pockets }: RoomPlan, n: number): Condition => ({
     all: [isVisited(room), { any: (pockets[n]?.walls ?? []).map(w => isBroken(room.scene, w)) }],
 });
+
+export const coveredKey = (room: MapRoom, n: number) => `${roomKey(room.scene)}-c${n}`;
+
+/** Seen once the player has been in the room, what it is behind is open, and what covers it is lifted. */
+export function isPlaceFound(plan: CoveredPlan, n: number): Condition {
+    const { room, covered } = plan;
+    const { pocket, covers } = need(covered.places[n], () => `no covered place ${n}`);
+    return {
+        all: [
+            pocket === null ? isVisited(room) : isPocketOpen(plan, pocket),
+            {
+                any: covers.map(each => ({
+                    all: each.map(record => isBroken(room.scene, record)),
+                })),
+            },
+        ],
+    };
+}
 
 /** From the room's own world to a paper. */
 export const fitOf = ({ part, room }: Pick<RoomPlan, 'part' | 'room'>, paper: Fit): Fit =>

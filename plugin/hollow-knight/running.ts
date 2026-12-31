@@ -3,7 +3,7 @@ import type { GameMemory } from '@mabelguide/sdk/plugin';
 import { LIST, LIST_CLASS, NO_OBJECT, Objects, Unread } from '../unity/objects.js';
 import type { Point } from '../unity/scene.js';
 import { finished, MOST_UNFINISHED, unfinished, type Look } from '../unity/steady.js';
-import { isWall, wallBit } from './bits.js';
+import { isHider, wallBit } from './bits.js';
 import {
     BAG_COUNTS,
     BAG_YESES,
@@ -140,14 +140,18 @@ export interface Session {
 
 /** What the save has written down of the things in the rooms. */
 export interface RoomRecords {
-    /** the walls broken, as bits */
+    /** the walls broken and the covers lifted, as bits */
     readonly walls: readonly number[];
     /** by `pickupKey`: whether each thing to pick up is taken, and what covers it gone */
     readonly pickups: ReadonlyMap<string, boolean>;
 }
-type RoomRecord =
-    | { readonly kind: 'wall'; readonly bit: number }
-    | { readonly kind: 'pickup'; readonly key: string; readonly isDone: boolean };
+interface RoomRecord {
+    readonly isDone: boolean;
+    /** null for one of nothing that hides a place, or not done yet */
+    readonly bit: number | null;
+    /** undefined for one of no thing to pick up, nor of what covers one */
+    readonly key: string | undefined;
+}
 
 function keepOnly(kept: Map<bigint, unknown>, places: readonly bigint[]): void {
     const now = new Set(places);
@@ -343,8 +347,10 @@ export class RunningGame {
         if (!this.things.isWhole) return unfinished<RoomRecords>(null);
         const all = [...found.values()];
         return finished({
-            walls: all.flatMap(r => (r.kind === 'wall' ? [r.bit] : [])),
-            pickups: new Map(all.flatMap(r => (r.kind === 'pickup' ? [[r.key, r.isDone]] : []))),
+            walls: all.flatMap(r => r.bit ?? []),
+            pickups: new Map(
+                all.flatMap(r => (r.key === undefined ? [] : [[r.key, r.isDone] as const])),
+            ),
         });
     }
 
@@ -366,7 +372,7 @@ export class RunningGame {
         const names = this.textsOf(all.map(d => d.id));
         const asked = all.flatMap((d, i) => {
             const name = names[i];
-            const isAsked = name && ((d.isDone && isWall(name)) || isPickupName(name));
+            const isAsked = name && ((d.isDone && isHider(name)) || isPickupName(name));
             return isAsked ? [{ ...d, name }] : [];
         });
         const scenes = this.textsOf(asked.map(b => b.scene));
@@ -375,9 +381,8 @@ export class RunningGame {
                 const scene = scenes[i];
                 if (!scene) return [];
                 const key = pickupKey(scene, name);
-                if (key !== undefined) return [[n, { kind: 'pickup', key, isDone }]];
-                if (!isDone || !isWall(name)) return [];
-                return [[n, { kind: 'wall', bit: wallBit(scene, name) }]];
+                const bit = isDone && isHider(name) ? wallBit(scene, name) : null;
+                return key === undefined && bit === null ? [] : [[n, { isDone, bit, key }]];
             }),
         );
     }

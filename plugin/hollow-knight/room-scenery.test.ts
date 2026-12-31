@@ -17,8 +17,10 @@ import {
     type FakeAction,
     type FakeMachine,
 } from '../unity/state-machine.fixtures.js';
+import { firstLook } from './first-look.js';
 import { sceneryOf } from './room-scenery.js';
 import { GROUND_LAYER } from './room-file.js';
+import { FADES } from './world.fixtures.js';
 
 /* HK-57 and HK-58, on a made-up room: every thing in it draws one sprite, and is told by its name. */
 
@@ -42,10 +44,12 @@ function sceneryIn(fill: (add: (thing: Drawn) => number, file: FakeFile) => void
     const game = new UnityGame(folder.inputs());
     const scene = new Scene(game.scene(ROOM));
     const said = new Map<string, string | null>();
-    const { pieces, leftOut } = sceneryOf(game, scene, (id, why) =>
+    const first = firstLook(game, scene);
+    const covers = [...first.covers].map(([id]) => scene.gameObject(id).name);
+    const { pieces, leftOut } = sceneryOf(game, scene, first, (id, why) =>
         said.set(scene.gameObject(id).name, why),
     );
-    return { pieces, leftOut, said: Object.fromEntries(said) };
+    return { pieces, leftOut, covers, said: Object.fromEntries(said) };
 }
 
 const act = (name: string, given: FakeAction['given']): FakeAction => ({ name, given });
@@ -161,24 +165,72 @@ describe('what a room’s picture shows (HK-58)', () => {
         expect(pieces).toHaveLength(2);
     });
 
-    it('HK-58: what covers a hidden place, what is alive, and all that hangs from either is left out', () => {
-        const { said } = sceneryIn(add => {
-            const fades: FakeMachine = {
+    it('HK-58: a cover the save remembers is left out, for its place has a picture of its own; one it doesn’t is painted', () => {
+        const dark: FakeLook = { colour: [0, 0, 0, 1] };
+        const { said, pieces } = sceneryIn(add => {
+            add({ name: 'remembered', scripts: PERSISTENT, machine: FADES, look: dark });
+            add({ name: 'not remembered', machine: FADES, look: dark, depth: -3 });
+            /* what is as near and as black, and no cover, hangs before the player */
+            add({ name: 'before', look: dark, depth: -3 });
+        });
+        expect(said).toEqual({
+            remembered: 'is a cover',
+            'not remembered': null,
+            before: 'is in front',
+        });
+        expect(pieces).toHaveLength(1);
+    });
+
+    it('HK-58: what fades in only as the player comes is not there on a new save', () => {
+        const fade = (alpha: number) =>
+            act('iTweenFadeTo', { gameObject: { owner: true }, alpha: { count: alpha } });
+        const { said, covers } = sceneryIn(add => {
+            const machine = (first: number[]): FakeMachine => ({
                 states: [
-                    { name: 'Wait', actions: [act('Trigger2dEvent', {})], ways: { IN: 'Fade' } },
-                    {
-                        name: 'Fade',
-                        actions: [act('iTweenFadeTo', { gameObject: MINE, alpha: { count: 0 } })],
-                    },
+                    { name: 'Load', actions: first.map(fade), ways: { FINISHED: 'Wait' } },
+                    { name: 'Wait', actions: [act('Trigger2dEvent', {})], ways: { IN: 'In' } },
+                    { name: 'In', actions: [fade(1)], ways: { OUT: 'Out' } },
+                    { name: 'Out', actions: [act('Trigger2dEvent', {}), fade(0)] },
                 ],
-            };
-            add({ name: 'the dark over it', machine: fades });
+            });
+            add({ name: 'fades in', scripts: PERSISTENT, machine: machine([0]) });
+            add({ name: 'fades back in', scripts: PERSISTENT, machine: machine([0, 1]) });
+        });
+        expect(said).toEqual({ 'fades in': 'is faded', 'fades back in': 'is a cover' });
+        expect(covers).toEqual(['fades back in']);
+    });
+
+    it('HK-58: a machine that goes round for ever is followed only so far', () => {
+        const folder = new FakeFolder();
+        const file = folder.scene(ROOM);
+        const again = act('ActivateAllChildren', { gameObject: MINE, activate: { flag: true } });
+        const round: FakeMachine = {
+            states: [
+                { name: 'One', actions: [again], ways: { FINISHED: 'Two' } },
+                { name: 'Two', ways: { FINISHED: 'One' } },
+            ],
+        };
+        file.add({ name: 'round', scripts: { PlayMakerFSM: stateMachine(round) } });
+        const game = new UnityGame(folder.inputs());
+        const scene = new Scene(game.scene(ROOM));
+        let turns = 0;
+        const childrenOf = scene.childrenOf.bind(scene);
+        scene.childrenOf = id => {
+            turns++;
+            if (turns > 1000) throw new Error('still going round');
+            return childrenOf(id);
+        };
+        expect(() => firstLook(game, scene)).not.toThrow();
+        expect(turns).toBeGreaterThan(1);
+    });
+
+    it('HK-58: what is alive, loose or off is left out, and all that hangs from it', () => {
+        const { said } = sceneryIn(add => {
             add({ name: 'a bug', scripts: { HealthManager: new ByteWriter() } });
             add({ name: 'an orb', scripts: { DreamPlantOrb: new ByteWriter() } });
             add({ name: 'off', isOff: true });
         });
         expect(said).toEqual({
-            'the dark over it': 'is a cover',
             'a bug': 'is alive',
             'an orb': 'is gathered',
             off: 'off',

@@ -24,15 +24,19 @@ export interface FirstLook {
     readonly goes: ReadonlySet<number>;
     /** there, until the story moves on */
     readonly passes: ReadonlySet<number>;
-    /** what fades away from in front of a hidden place as the player comes to it */
-    readonly covers: ReadonlySet<number>;
+    /** what is there and fades away as the player comes to it, and the name the save remembers that by:
+     * null for one it doesn't */
+    readonly covers: ReadonlyMap<number, string | null>;
+    /** what fades in only as the player comes */
+    readonly faded: ReadonlySet<number>;
 }
 
 const MACHINE = 'PlayMakerFSM';
 const OFF_ONCE_TRUE = 'DeactivateIfPlayerdataTrue';
 const OFF_UNTIL_TRUE = 'DeactivateIfPlayerdataFalse';
 /* what the save remembers each of by itself: once true, or used up, it is changed for good */
-const REMEMBERED = new Set(['PersistentBoolItem', 'PersistentIntItem']);
+const YES_OR_NO = 'PersistentBoolItem';
+const REMEMBERED = new Set([YES_OR_NO, 'PersistentIntItem']);
 const WANTED = new Set([MACHINE, OFF_ONCE_TRUE, OFF_UNTIL_TRUE, ...REMEMBERED]);
 /* the words of the save that are true from the start; the rest are false, and its counts 0 */
 const TRUE_AT_FIRST = new Set(['openedTown', 'isFirstGame', 'mapDirtmouth', 'cityLift2']);
@@ -45,18 +49,20 @@ type Switched = Map<number, boolean>;
 export function firstLook(game: UnityGame, scene: Scene): FirstLook {
     const { file } = scene;
     const machines: Array<{ readonly owner: number; readonly machine: StateMachine }> = [];
-    const remembered = new Set<number>();
+    const [remembered, recorded] = [new Set<number>(), new Set<number>()];
     const words: Array<{ owner: number; word: string; onceTrue: boolean }> = [];
     for (const { id, script } of game.scripts(file, WANTED)) {
         const owner = file.reader(id).ref().id;
         if (script === MACHINE) machines.push({ owner, machine: readStateMachine(file, id) });
-        else if (REMEMBERED.has(script)) remembered.add(owner);
-        else {
+        else if (REMEMBERED.has(script)) {
+            remembered.add(owner);
+            if (script === YES_OR_NO) recorded.add(owner);
+        } else {
             const word = fieldsOf(file, id).string();
             words.push({ owner, word, onceTrue: script === OFF_UNTIL_TRUE });
         }
     }
-    const covers = new Set<number>();
+    const [fading, faded] = [new Set<number>(), new Set<number>()];
     /* the words of the save each object goes by, and those set in this room */
     const asked: Array<readonly [owner: number, word: string]> = words.map(w => [w.owner, w.word]);
     const setHere = new Set<string>();
@@ -69,7 +75,8 @@ export function firstLook(game: UnityGame, scene: Scene): FirstLook {
             const run = new Run(scene, owner, machine, save, isTold, switched);
             run.go();
             if (save !== 'new') continue;
-            run.fadedAway().forEach(id => covers.add(id));
+            run.fadedAway().forEach(id => fading.add(id));
+            run.faded.forEach(id => faded.add(id));
             run.wordsIn('PlayerDataBoolTest').forEach(word => asked.push([owner, word]));
             run.wordsIn('SetPlayerDataBool').forEach(word => setHere.add(word));
         }
@@ -88,7 +95,16 @@ export function firstLook(game: UnityGame, scene: Scene): FirstLook {
         } else if (!isLeft?.(id)) goes.add(id);
         else if (!isStill?.(id)) (gives.has(id) ? goes : passes).add(id);
     }
-    return { isOn: id => isOn?.(id) ?? false, comes, goes, passes, covers };
+    /* its own record, or that of what it hangs from: a wall to break has its dark with it */
+    const recordOf = (id: number): string | null => {
+        for (let up: number | null = id; up !== null; up = scene.parentOf(up))
+            if (recorded.has(up)) return scene.gameObject(up).name;
+        return null;
+    };
+    const covers = new Map(
+        [...fading].filter(id => !faded.has(id)).map(id => [id, recordOf(id)] as const),
+    );
+    return { isOn: id => isOn?.(id) ?? false, comes, goes, passes, covers, faded };
 }
 
 const truthOf = (word: string, save: Save): boolean => save === 'done' || TRUE_AT_FIRST.has(word);
@@ -100,6 +116,8 @@ const MOST_STATES = 60;
 
 /** One machine followed from its first state, as far as it goes with nobody in the room. */
 class Run {
+    /** what it has faded to nothing by the time it waits for the player */
+    readonly faded = new Set<number>();
     private readonly variables: Map<string, Value>;
     private readonly save: 'new' | 'done';
 
@@ -263,6 +281,11 @@ class Run {
                 if (object)
                     for (const child of this.scene.childrenOf(object))
                         this.switched.set(child, isOn('activate'));
+                return;
+            case 'iTweenFadeTo':
+                if (object === null) return;
+                if (this.valueOf(action, 'alpha') === 0) this.faded.add(object);
+                else this.faded.delete(object);
                 return;
             case 'DestroySelf':
                 this.switched.set(this.owner, false);
