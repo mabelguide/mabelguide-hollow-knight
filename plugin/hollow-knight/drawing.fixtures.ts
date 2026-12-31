@@ -55,6 +55,10 @@ export function readDrawing({ layers }: FloorplanDrawingOutput) {
     };
 }
 
+/** The app reads no shape from an empty path, so a cell with only that has no area at all: `M0 0Z` is one that is empty. */
+const shapedCells = ({ paths, cells = [] }: FloorplanDrawingOutput['layers'][number]) =>
+    cells.filter((_, n) => paths[n] !== '');
+
 /**
  * Which cells a map's picture is cut to at a point, by the app's own rule (its MAP-590): a cell is the
  * area the drawing gives it, and one with none is all that the outline draws of it, lines too.
@@ -66,7 +70,7 @@ export function readCut(
     const isNamed = (cell = '') =>
         [map.exploredWhen, map.secretWhen].some(when => when && Object.hasOwn(when, cell));
     const areas = layers.filter(l => l.cellAreas);
-    const withArea = new Set(areas.flatMap(l => l.cells ?? []).filter(isNamed));
+    const withArea = new Set(areas.flatMap(shapedCells).filter(isNamed));
     const cut = [
         ...areas,
         ...layers
@@ -83,6 +87,6 @@ export function readCut(
 /** The cells the outline draws, and those of them with an area of the picture. */
 export function cellsIn({ layers }: FloorplanDrawingOutput) {
     const of = (isArea: boolean) =>
-        new Set(layers.filter(l => (l.cellAreas ?? false) === isArea).flatMap(l => l.cells ?? []));
+        new Set(layers.filter(l => (l.cellAreas ?? false) === isArea).flatMap(shapedCells));
     return { outlined: of(false), withArea: of(true) };
 }

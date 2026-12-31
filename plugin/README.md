@@ -127,7 +127,8 @@ No reference yet.
   Charms and abilities tick at once.
 - **Can be wrong:** where rooms lie on top of each other on the game's own map (most of all in Howling
   Cliffs), they do on ours too. In Render the last of them lies over the others, and where one you haven't been in lies over one
-  you have, that piece is missing until you are close.
+  you have, that piece is missing until you are close. A room you have been in can lie wholly under another you have been
+  in, and then nothing of it shows: Outline still draws it. On the Whole map, getting closer doesn't bring it back.
 - **Can be wrong:** the three grubs in one room of the City of Tears share a pin, and it ticks with the first of them,
   as the game's own does. The count has all three.
 - **Can be wrong:** a person's pin you marked done by hand is a new pin once you have met them, and not done.
